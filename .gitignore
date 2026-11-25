@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.wrangler/
+.dev.vars
+.env*
+!.env.example
+!.dev.vars.example
+*.log
+*.tsbuildinfo
+coverage/
+.DS_Store

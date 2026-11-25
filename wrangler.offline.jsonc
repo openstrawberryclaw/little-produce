@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "little-produce-offline",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-24",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "little-produce",
+      "database_id": "local-little-produce",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "kv_namespaces": [{ "binding": "ART", "id": "local-little-produce-art" }],
+  "vars": { "OFFLINE": "true", "DAILY_IMAGES": "0", "DAILY_RESOLUTIONS": "0" },
+}

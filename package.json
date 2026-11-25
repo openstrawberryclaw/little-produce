@@ -1,0 +1,43 @@
+{
+  "name": "little-produce",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build --webpack",
+    "preview": "wrangler dev --port 8788",
+    "dev:offline": "npm run db:offline && npm run build && wrangler dev --config wrangler.offline.jsonc --port 8788",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "deploy": "npm run build && wrangler deploy",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "format": "prettier --write .",
+    "db:offline": "wrangler d1 migrations apply DB --local --config wrangler.offline.jsonc"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261125.1",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.4.6",
+    "prettier": "^3.10.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.168.0"
+  },
+  "license": "MIT",
+  "description": "Your growing little one, measured in your favorite fruit or vegetable.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  }
+}

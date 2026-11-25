@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "little-produce",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-24",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+  },
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "little-produce",
+      "database_id": "f722a755-72af-4f99-8839-39117624bdb0",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "kv_namespaces": [
+    { "binding": "ART", "id": "4a9691e6e04a4d69abf2cc6472407e47" },
+  ],
+  "vars": { "DAILY_IMAGES": "12", "DAILY_RESOLUTIONS": "50" },
+  "observability": { "enabled": false },
+}
