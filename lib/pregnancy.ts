@@ -77,14 +77,36 @@ export function sceneForCount(count: number) {
   const whole = Math.floor(count);
   const fraction = count - whole;
   const items = whole + (fraction > 0 ? 1 : 0);
-  const columns = Math.max(1, Math.min(16, Math.ceil(Math.sqrt(items))));
-  // Every repeated cell is one item. More items add rows, never multipliers.
+  const rowCount = Math.max(1, Math.ceil(Math.sqrt(items / 2)));
+  // Pack the exact quantity into an oval, keeping every item in one scene.
+  const widths = Array.from({ length: rowCount }, (_, row) =>
+    Math.sqrt(1 - ((2 * (row + 0.5)) / rowCount - 1) ** 2),
+  );
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+  const shares = widths.map((width) => (items * width) / totalWidth);
+  const lengths = shares.map(Math.floor);
+  const remaining = items - lengths.reduce((sum, length) => sum + length, 0);
+  shares
+    .map((share, index) => ({ index, remainder: share - lengths[index] }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .slice(0, remaining)
+    .forEach(({ index }) => lengths[index]++);
+  const cell = Math.min(
+    104,
+    304 / Math.max(1, ...lengths),
+    176 / (1 + (rowCount - 1) * 0.82),
+  );
+  const height = cell * (1 + (rowCount - 1) * 0.82);
+  const lastRow = lengths.findLastIndex((length) => length > 0);
   return {
     whole,
     fraction,
-    columns,
-    fullRows: Math.floor(whole / columns),
-    lastRowItems: whole % columns,
-    rows: Math.max(1, Math.ceil(items / columns)),
+    cell,
+    rows: lengths.map((length, index) => ({
+      whole: length - (fraction > 0 && index === lastRow ? 1 : 0),
+      fraction: index === lastRow ? fraction : 0,
+      x: 200 - (length * cell) / 2,
+      y: 174 - height / 2 + index * cell * 0.82,
+    })),
   };
 }

@@ -28,7 +28,6 @@ export default function Home() {
   const [produce, setProduce] = useState<Produce>(catalog[0]);
   const [dueDate, setDueDate] = useState("");
   const [dateDraft, setDateDraft] = useState("");
-  const [previewWeek, setPreviewWeek] = useState<number | null>(null);
   const [today, setToday] = useState<Date | null>(null);
   const [dateEditing, setDateEditing] = useState(false);
   const [produceEditing, setProduceEditing] = useState(false);
@@ -71,7 +70,6 @@ export default function Home() {
           setDueDate(stored.dueDate);
           setDateDraft(stored.dueDate);
           currentDueDate.current = stored.dueDate;
-          setPreviewWeek(null);
         }
       }
     });
@@ -88,11 +86,10 @@ export default function Home() {
   }, []);
 
   const status = dueDate && today ? pregnancyAt(dueDate, today) : null;
-  const week = previewWeek ?? status?.week ?? 20;
+  const week = status?.week ?? 1;
   const grams = weightAtWeek(week);
   const quantity =
     grams && produce.grams ? countForWeight(grams, produce.grams) : null;
-  const isCurrent = previewWeek === null && !!status;
 
   async function makeArt(p: Produce) {
     if (p.imageUrl || findProduce(p.id)) return;
@@ -235,7 +232,6 @@ export default function Home() {
     setDateError("");
     setDueDate(dateDraft);
     currentDueDate.current = dateDraft;
-    setPreviewWeek(null);
     persist(produce, dateDraft);
     setToday(new Date());
     setDateEditing(false);
@@ -265,7 +261,6 @@ export default function Home() {
     currentDueDate.current = "";
     setDueDate("");
     setDateDraft("");
-    setPreviewWeek(null);
     setDateEditing(false);
     setProduceEditing(false);
     setStorageWarning(false);
@@ -295,7 +290,7 @@ export default function Home() {
           <p className="app-name">Little Produce</p>
           <h1>{dueDate ? "Change due date" : "When is your due date?"}</h1>
           <p className="supporting">
-            Your due date determines the current pregnancy week.
+            Your due date determines the completed pregnancy week.
           </p>
           <form onSubmit={saveDate}>
             <label htmlFor="due-date">Due date</label>
@@ -341,7 +336,7 @@ export default function Home() {
           <p className="app-name">Little Produce</p>
           <h1>Week {week}</h1>
           <p className="small">
-            Due{" "}
+            Completed week · Due{" "}
             {new Intl.DateTimeFormat("en-US", {
               month: "long",
               day: "numeric",
@@ -349,24 +344,6 @@ export default function Home() {
             }).format(parseDate(dueDate)!)}
           </p>
         </header>
-        {status && (
-          <section className="week-summary" aria-label="Pregnancy progress">
-            <div>
-              <p>Completed week</p>
-              <strong>Week {status.week}</strong>
-            </div>
-            <div>
-              <p>Remaining</p>
-              <strong>
-                {status.past
-                  ? "Due date passed"
-                  : status.remainingDays === 0
-                    ? "Due today"
-                    : `${Math.ceil(status.remainingDays / 7)} ${Math.ceil(status.remainingDays / 7) === 1 ? "week" : "weeks"} to go`}
-              </strong>
-            </div>
-          </section>
-        )}
         <section className="soft-card produce-control">
           <div className="control-heading">
             <div>
@@ -494,61 +471,35 @@ export default function Home() {
               )}
             </div>
           )}
-        </section>
-        <section className="soft-card caption-card" aria-live="polite">
-          <h2>
-            {quantity ? (
-              <>
-                At {week} {week === 1 ? "week" : "weeks"}, your baby weighs
-                about {quantity.label.toLowerCase()}{" "}
-                {quantity.count === 1 ? produce.name : produce.plural}.
-              </>
-            ) : !grams ? (
-              "Weight comparisons begin at week 8."
-            ) : (
-              `Enter the weight of one ${produce.name} to see the comparison.`
+          <div className="caption-card" aria-live="polite">
+            <h2>
+              {quantity ? (
+                <>
+                  At {week} {week === 1 ? "week" : "weeks"}, your baby weighs
+                  about {quantity.label.toLowerCase()}{" "}
+                  {quantity.count === 1 ? produce.name : produce.plural}.
+                </>
+              ) : !grams ? (
+                "Weight comparisons begin at week 8."
+              ) : (
+                `Enter the weight of one ${produce.name} to see the comparison.`
+              )}
+            </h2>
+            {quantity && (
+              <p className="small">
+                About {new Intl.NumberFormat("en-US").format(grams!)} g ·{" "}
+                {produce.grams} g per {produce.name}
+                {produce.custom ? " · custom weight" : ""}
+              </p>
             )}
-          </h2>
-          {quantity && (
-            <p className="small">
-              About {new Intl.NumberFormat("en-US").format(grams!)} g ·{" "}
-              {produce.grams} g per {produce.name}
-              {produce.custom ? " · custom weight" : ""}
-            </p>
-          )}
-          {status?.past && <p className="notice">Your due date has passed.</p>}
-          {status?.before && (
-            <p className="notice">
-              This due date is before the supported pregnancy window.
-            </p>
-          )}
-        </section>
-        <section className="soft-card week-explorer">
-          <div className="control-heading">
-            <label htmlFor="week">View week {week}</label>
-            {!isCurrent && (
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => setPreviewWeek(null)}
-              >
-                Current week
-              </button>
+            {status?.past && (
+              <p className="notice">Your due date has passed.</p>
             )}
-          </div>
-          <input
-            id="week"
-            type="range"
-            min="1"
-            max="42"
-            value={week}
-            aria-label="View pregnancy week"
-            aria-valuetext={`Week ${week}`}
-            onChange={(e) => setPreviewWeek(Number(e.target.value))}
-          />
-          <div className="range-labels">
-            <span>1</span>
-            <span>42</span>
+            {status?.before && (
+              <p className="notice">
+                This due date is before the supported pregnancy window.
+              </p>
+            )}
           </div>
         </section>
         <section className="soft-card settings">
@@ -581,8 +532,8 @@ export default function Home() {
             <div id="comparison-details" className="method-content">
               <p>
                 Each full picture shows one item. A partial picture shows the
-                remaining fraction. Larger quantities scroll so every item is
-                shown.
+                remaining fraction. All items fit together in the container;
+                picture sizes adjust to the quantity.
               </p>
               <p>
                 We divide the estimated baby weight by one produce item’s

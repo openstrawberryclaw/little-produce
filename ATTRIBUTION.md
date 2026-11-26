@@ -4,7 +4,7 @@ Little Produce grew out of Ira Rickman's Strawberry Baby Size project. It is a s
 
 ## Code and bundled artwork
 
-Source code and original SVG artwork in `components/ProduceArt.tsx` and `public/icon.svg` are provided under the MIT license. No proprietary strawberry image set, private repository history, or third-party photos are bundled. Fonts and emoji appearance are provided by the visitor's operating system.
+Source code and original SVG artwork in `components/ProduceArt.tsx`, `components/Receptacle.tsx`, and `public/icon.svg` are provided under the MIT license. No proprietary strawberry image set, private repository history, or third-party photos are bundled. Fonts and emoji appearance are provided by the visitor's operating system.
 
 ## Produce weights
 

@@ -4,13 +4,13 @@ A mobile pregnancy app that compares an approximate weekly baby weight with a fr
 
 **[Try Little Produce](https://little-produce.route-runner.workers.dev)**
 
-Type any fruit or vegetable, choose a specific variety when asked, and explore weeks 1–42. Common produce works immediately. New names are identified by Workers AI, matched against USDA portions when possible, and illustrated once for reuse. If a reliable portion is unavailable, enter your own weight; it is clearly labeled as custom.
+Type any fruit or vegetable, choose a specific variety when asked, and see the most recently completed pregnancy week. Common produce works immediately. New names are identified by Workers AI, matched against USDA portions when possible, and illustrated once for reuse. If a reliable portion is unavailable, enter your own weight; it is clearly labeled as custom.
 
 ## Features
 
 - Due date and produce preference saved in your browser.
 - Completed pregnancy weeks calculated using local calendar dates.
-- One picture per item, with a partial picture for fractions. Large quantities scroll; there are no multipliers.
+- One picture per item, with a partial picture for fractions. All items fit together in a bowl, basket, or tray; there are no multipliers or scrolling inside the image.
 - Ambiguous names, unavailable weights, image failures, and storage restrictions handled explicitly.
 - Twelve USDA-backed produce records and original SVG illustrations for offline development.
 - Shared caching, daily operation limits and an atomic image-generation lock.
@@ -26,7 +26,7 @@ npm ci
 npm run dev:offline
 ```
 
-Open `http://localhost:8788`. Offline mode supports the twelve bundled items, due dates, week exploration, and custom weights. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
+Open `http://localhost:8788`. Offline mode supports the twelve bundled items, due dates, the completed week, and custom weights. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
 
 For fast frontend editing, `npm run dev` starts Next.js at `http://localhost:3100`. Only bundled choices work on this frontend-only server; `/api/*` routes run in the Worker preview.
 

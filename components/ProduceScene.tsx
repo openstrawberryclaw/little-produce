@@ -2,6 +2,7 @@ import { useId } from "react";
 import { countForWeight, sceneForCount } from "@/lib/pregnancy";
 import type { Produce } from "@/lib/types";
 import { ProduceArt } from "./ProduceArt";
+import { ReceptacleBack, ReceptacleFront, receptacleFor } from "./Receptacle";
 
 export function ProduceScene({
   produce,
@@ -11,101 +12,76 @@ export function ProduceScene({
   grams: number | null;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  if (!grams || !produce.grams)
-    return (
-      <div className="single-scene" aria-hidden="true">
-        <ProduceArt produce={produce} />
-      </div>
-    );
-  const quantity = countForWeight(grams, produce.grams);
-  const scene = sceneForCount(quantity.count || quantity.raw);
-  const cell = 64;
-  const x = scene.lastRowItems * cell;
-  const y = scene.fullRows * cell;
-  const label = `${quantity.label.toLowerCase()} ${quantity.count === 1 ? produce.name : produce.plural}`;
+  const quantity =
+    grams && produce.grams ? countForWeight(grams, produce.grams) : null;
+  const scene = sceneForCount(quantity ? quantity.count || quantity.raw : 0);
+  const kind = receptacleFor(produce);
+  const label = quantity
+    ? `${quantity.label.toLowerCase()} ${quantity.count === 1 ? produce.name : produce.plural}`
+    : `Empty ${kind}. ${grams ? "Enter an item weight to see the comparison" : "Weight comparisons begin at week 8"}`;
   return (
-    <>
-      <div
-        key={`${produce.id}-${grams}-${produce.grams}`}
-        className="scene-window"
-        tabIndex={scene.rows > 16 ? 0 : undefined}
-        role={scene.rows > 16 ? "region" : undefined}
-        aria-label={
-          scene.rows > 16
-            ? `All ${label}. Scroll to see every item.`
-            : undefined
-        }
-      >
-        <svg
-          className="quantity-scene"
-          viewBox={`0 0 ${scene.columns * cell} ${scene.rows * cell}`}
-          role="img"
-          aria-label={`${label} by weight. Each picture is one ${produce.name}${scene.fraction ? ", with a partial picture for the remaining fraction" : ""}.`}
+    <svg
+      className="quantity-scene"
+      viewBox="0 40 400 280"
+      role="img"
+      aria-label={
+        quantity
+          ? `${label} in a ${kind}. Each picture is one ${produce.name}${scene.fraction ? ", with a partial picture for the remaining fraction" : ""}.`
+          : `${label}.`
+      }
+    >
+      <defs>
+        <pattern
+          id={`items-${id}`}
+          patternUnits="userSpaceOnUse"
+          width={scene.cell}
+          height={scene.cell}
+          viewBox="0 0 190 190"
         >
-          <defs>
-            <pattern
-              id={`items-${id}`}
-              patternUnits="userSpaceOnUse"
-              width={cell}
-              height={cell}
-              viewBox="0 0 190 190"
+          <ProduceArt produce={produce} inSvg />
+        </pattern>
+        <clipPath id={`fraction-${id}`}>
+          <rect
+            x="0"
+            y={(1 - scene.fraction) * scene.cell}
+            width={scene.cell}
+            height={scene.fraction * scene.cell}
+          />
+        </clipPath>
+      </defs>
+      <ReceptacleBack kind={kind} />
+      {scene.rows.map((row, index) => (
+        <g key={index} transform={`translate(${row.x} ${row.y})`}>
+          {row.whole > 0 && (
+            <rect
+              data-item-count={row.whole}
+              width={row.whole * scene.cell}
+              height={scene.cell}
+              fill={`url(#items-${id})`}
+            />
+          )}
+          {row.fraction > 0 && (
+            <g
+              transform={`translate(${row.whole * scene.cell} 0)`}
+              data-item-fraction={row.fraction}
             >
-              <ProduceArt produce={produce} inSvg />
-            </pattern>
-            <clipPath id={`fraction-${id}`}>
               <rect
-                x={x}
-                y={y + (1 - scene.fraction) * cell}
-                width={cell}
-                height={scene.fraction * cell}
-              />
-            </clipPath>
-          </defs>
-          {scene.fullRows > 0 && (
-            <rect
-              data-testid="full-rows"
-              x="0"
-              y="0"
-              width={scene.columns * cell}
-              height={scene.fullRows * cell}
-              fill={`url(#items-${id})`}
-            />
-          )}
-          {scene.lastRowItems > 0 && (
-            <rect
-              data-testid="last-row"
-              x="0"
-              y={y}
-              width={scene.lastRowItems * cell}
-              height={cell}
-              fill={`url(#items-${id})`}
-            />
-          )}
-          {scene.fraction > 0 && (
-            <>
-              <rect
-                x={x}
-                y={y}
-                width={cell}
-                height={cell}
+                width={scene.cell}
+                height={scene.cell}
                 fill={`url(#items-${id})`}
                 opacity=".12"
               />
               <rect
-                x={x}
-                y={y}
-                width={cell}
-                height={cell}
+                width={scene.cell}
+                height={scene.cell}
                 fill={`url(#items-${id})`}
                 clipPath={`url(#fraction-${id})`}
               />
-            </>
+            </g>
           )}
-        </svg>
-      </div>
-      {scene.rows > 16 && (
-        <p className="scroll-hint">Scroll to see all {label}.</p>
-      )}
-    </>
+        </g>
+      ))}
+      <ReceptacleFront kind={kind} id={id} />
+    </svg>
   );
 }

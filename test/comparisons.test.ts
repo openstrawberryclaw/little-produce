@@ -11,7 +11,10 @@ import { catalog, findProduce, validQuery } from "../lib/catalog";
 describe("weekly comparisons", () => {
   it("uses completed calendar weeks through the due date and late weeks", () => {
     const due = "2027-04-13";
+    expect(pregnancyAt(due, new Date(2026, 10, 23)).week).toBe(19);
     expect(pregnancyAt(due, new Date(2026, 10, 24)).week).toBe(20);
+    expect(pregnancyAt(due, new Date(2026, 10, 30)).week).toBe(20);
+    expect(pregnancyAt(due, new Date(2026, 11, 1)).week).toBe(21);
     expect(pregnancyAt(due, new Date(2027, 3, 13)).week).toBe(40);
     expect(pregnancyAt(due, new Date(2027, 3, 19)).week).toBe(40);
     expect(pregnancyAt(due, new Date(2027, 3, 20)).week).toBe(41);
@@ -49,10 +52,18 @@ describe("weekly comparisons", () => {
       for (let week = 8; week <= 42; week++) {
         const { count, raw } = countForWeight(weightAtWeek(week)!, p.grams!);
         const scene = sceneForCount(count || raw);
-        expect(scene.fullRows * scene.columns + scene.lastRowItems).toBe(
+        expect(scene.rows.reduce((sum, row) => sum + row.whole, 0)).toBe(
           Math.floor(count || raw),
         );
         expect(scene.whole + scene.fraction).toBeCloseTo(count || raw, 7);
+        for (const row of scene.rows) {
+          expect(row.x).toBeGreaterThanOrEqual(0);
+          expect(row.y).toBeGreaterThanOrEqual(0);
+          expect(
+            row.x + (row.whole + (row.fraction > 0 ? 1 : 0)) * scene.cell,
+          ).toBeLessThanOrEqual(400);
+          expect(row.y + scene.cell).toBeLessThanOrEqual(268);
+        }
       }
   });
   it.each([37, 205, 2710, 368500])(
@@ -60,7 +71,7 @@ describe("weekly comparisons", () => {
     (count) => {
       const scene = sceneForCount(count);
       expect(scene.whole).toBe(count);
-      expect(scene.fullRows * scene.columns + scene.lastRowItems).toBe(count);
+      expect(scene.rows.reduce((sum, row) => sum + row.whole, 0)).toBe(count);
       expect(scene).not.toHaveProperty("unit");
     },
   );
