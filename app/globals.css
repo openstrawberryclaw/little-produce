@@ -213,14 +213,6 @@ p {
   background: #f4faef;
   color: #496f45;
 }
-.weight-form {
-  margin-top: 18px;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-.weight-form .small {
-  margin: 0 0 10px;
-}
 .illustration-card {
   padding: 16px;
   border: 1px solid var(--line);
@@ -266,31 +258,6 @@ p {
 .caption-card .small {
   margin-top: 10px;
 }
-.settings {
-  padding: 16px;
-}
-.settings > .small {
-  margin: 0;
-}
-.settings .button-row {
-  gap: 14px;
-}
-.method-content {
-  border-top: 1px solid var(--line);
-  margin-top: 16px;
-  padding-top: 6px;
-  font-size: 14px;
-  line-height: 1.7;
-  color: #5f6957;
-}
-.method-content p {
-  margin: 12px 0;
-}
-.source-link {
-  display: inline-block;
-  font-size: 14px;
-  margin-top: 16px;
-}
 .notice,
 .error {
   padding: 10px 12px;
@@ -322,4 +289,8 @@ p {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.date-link {
+  align-self: center;
 }

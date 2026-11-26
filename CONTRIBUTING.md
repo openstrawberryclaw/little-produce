@@ -1,23 +1,19 @@
 # Contributing
 
-Use Node.js 24 and `npm ci`. Run `npm run dev:offline` for a complete local preview without credentials. `npm run dev` is frontend-only. Run `npm run check` before opening a pull request and `npm run format` for formatting.
+Use Node.js 24 and `npm ci`. Run `npm run dev:offline` for a local preview or `npm run dev` for frontend editing. Run `npm run check` before opening a pull request.
 
-## Add a seed item
+## Produce and volume
 
-Seed entries improve offline support and avoid repeat calls for popular choices. Free-text selection is not limited to seeds.
+The product uses approximate whole-item volumes, never edible-portion weight ratios. Add produce identities and artwork in `data/seed-produce.json`, and typical outer dimensions (centimeters) in `lib/volume.ts`. Document estimates honestly; do not label editorial or AI dimensions as measured data. Legacy seed weights remain only as provenance.
 
-1. Verify a countable whole-item edible portion in a primary source. Record its exact USDA ID and portion. Do not substitute cups, wedges, slices or inferred volume.
-2. Add `data/seed-produce.json` fields: ID, singular/plural names, exact aliases, grams, portion, source URL/label, emoji, color and illustration kind.
-3. Record the derivation and date in `data/SOURCES.md`. Do not guess values.
-4. Improve the original SVG when needed. Contributed artwork requires provenance and compatible licensing.
-5. Run checks. Review a tiny fraction, a normal quantity, and a late-week quantity with every item shown on desktop and mobile.
+All estimation is automatic. Do not introduce measurement forms, editable estimates, sliders, warning panels or explanatory copy into the main screen. The only setup is a due date and produce choice.
 
-## Resolver changes
+## Illustrations
 
-AI identifies names and draws one item. It must not invent source-backed weights or draw a counted weekly scene. Preserve custom-weight fallback, attribution, input bounds, global quotas and the generation lock. Add regression coverage for portion-selection mistakes.
+Each rendered item represents one whole fruit or vegetable. Keep individual count accounting, deterministic placement, natural overlap and depth, and a partial final item for fractional counts. Do not substitute a multiplier, cap the item count, or ask an image generator to draw the counted scene. Test small, fractional and late-week piles on a phone. Contributed artwork needs compatible licensing and provenance.
 
-Test ambiguous names, typos, uncommon items without usable portions, non-produce input, provider failure and quota exhaustion. Mock providers in unit tests. Use a separate Worker/database/cache for live previews and never expose production secrets to untrusted fork PRs.
+## Resolver and privacy
 
-## Privacy
+AI recognizes produce and estimates typical whole-item dimensions. Validate dimensions and supply automatic fallback estimates if the model omits them. Existing cached records must remain usable without asking users to supply measurements. Preserve rate limits, daily quotas and the generation lock.
 
-Never send due dates, pregnancy weeks or custom weights to the backend. Do not log bodies or secrets. Document privacy implications of new integrations. Preserve clearing preferences and operation when local storage is blocked.
+Never send due dates or pregnancy weeks to the backend. Do not log request bodies or secrets. Use isolated Workers/databases/caches for live contributor previews.

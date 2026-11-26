@@ -1,5 +1,5 @@
 import type { Produce } from "@/lib/types";
-import { useState } from "react";
+import { useId, useState } from "react";
 import Image from "next/image";
 
 function GeneratedArt({ produce }: { produce: Produce }) {
@@ -23,18 +23,30 @@ function GeneratedArt({ produce }: { produce: Produce }) {
 }
 
 function SvgGeneratedArt({ produce }: { produce: Produce }) {
+  const filterId = `cutout-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [failed, setFailed] = useState(false);
   return failed ? (
     <text x="95" y="125" textAnchor="middle" fontSize="110">
       {produce.emoji}
     </text>
   ) : (
-    <image
-      href={produce.imageUrl}
-      width="190"
-      height="190"
-      onError={() => setFailed(true)}
-    />
+    <g>
+      <defs>
+        <filter id={filterId} colorInterpolationFilters="sRGB">
+          <feColorMatrix
+            type="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -20 -20 -20 58.8 0"
+          />
+        </filter>
+      </defs>
+      <image
+        href={produce.imageUrl}
+        width="190"
+        height="190"
+        filter={`url(#${filterId})`}
+        onError={() => setFailed(true)}
+      />
+    </g>
   );
 }
 
@@ -45,7 +57,8 @@ export function ProduceArt({
   produce: Produce;
   inSvg?: boolean;
 }) {
-  if (produce.imageUrl) {
+  const wholePitaya = ["pitaya", "dragon-fruit"].includes(produce.id);
+  if (produce.imageUrl && !wholePitaya) {
     // Each asset depicts one item; quantities are composed by the scene, never generated.
     return inSvg ? (
       <SvgGeneratedArt key={produce.imageUrl} produce={produce} />
@@ -71,7 +84,32 @@ export function ProduceArt({
     </>
   );
   let shape;
-  if (produce.id === "strawberry")
+  if (wholePitaya)
+    shape = (
+      <>
+        <ellipse cx="96" cy="104" rx="57" ry="64" fill="#df4d87" />
+        <ellipse cx="80" cy="98" rx="31" ry="49" fill="#ed77a0" opacity=".65" />
+        {[
+          [59, 58, -35],
+          [101, 43, 0],
+          [135, 65, 35],
+          [47, 101, -60],
+          [137, 108, 55],
+          [67, 142, -35],
+          [109, 148, 20],
+          [93, 88, 0],
+        ].map(([x, y, r], i) => (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${r})`}>
+            <path
+              d="M-10 15Q-13 -8 8 -26Q5 -6 12 11Q3 20 -10 15"
+              fill="#79a65c"
+            />
+            <path d="M-7 12Q-8 -3 6 -22Q0 -3 7 12" fill="#b8cd76" />
+          </g>
+        ))}
+      </>
+    );
+  else if (produce.id === "strawberry")
     shape = (
       <>
         <path
@@ -174,14 +212,22 @@ export function ProduceArt({
       <>
         <path
           d="M96 27C117 25 123 63 140 86C172 137 119 169 86 161C32 158 30 116 54 84C72 62 73 29 96 27Z"
-          fill="#537a49"
+          fill="#486d3d"
         />
         <path
-          d="M96 37C112 36 114 67 132 91C153 128 119 155 87 151C43 146 43 119 63 89C80 63 79 40 96 37Z"
-          fill="#c3d77d"
+          d="M87 43C70 70 44 105 61 133"
+          fill="none"
+          stroke="#73935b"
+          strokeWidth="15"
+          strokeLinecap="round"
+          opacity=".65"
         />
-        <ellipse cx="94" cy="116" rx="28" ry="32" fill="#a56a47" />
-        <ellipse cx="87" cy="107" rx="15" ry="19" fill="#c48b5c" />
+        <path
+          d="M97 29L99 18"
+          stroke="#766541"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
       </>
     );
   else if (produce.kind === "leaf")

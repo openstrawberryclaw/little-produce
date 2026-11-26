@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  countForWeight,
+  countForVolume,
   parseDate,
   pregnancyAt,
-  sceneForCount,
+  volumeAtWeek,
   validateDueDate,
   weightAtWeek,
 } from "../lib/pregnancy";
@@ -34,65 +34,33 @@ describe("weekly comparisons", () => {
     expect(weightAtWeek(8)).toBe(1);
     expect(weightAtWeek(42)).toBe(3685);
   });
-  it("handles fractions, exact singulars and tiny quantities", () => {
-    expect(countForWeight(300, 182)).toMatchObject({
-      count: 1.6,
-      label: "1.6",
-    });
-    expect(countForWeight(18, 18)).toMatchObject({ count: 1, label: "1" });
-    expect(countForWeight(1, 182)).toMatchObject({
-      count: 0,
-      label: "Less than 0.1",
-    });
-    expect(() => countForWeight(300, 0)).toThrow();
-    expect(() => countForWeight(300, Infinity)).toThrow();
+  it("uses volume ratios rather than weight ratios", () => {
+    expect(countForVolume(300, 200)).toMatchObject({ count: 1.5 });
+    expect(countForVolume(22, 22)).toMatchObject({ count: 1 });
+    expect(countForVolume(1, 200).label).toBe("Less than 0.1");
+    expect(() => countForVolume(300, 0)).toThrow();
   });
-  it("shows every individual item across all produce and weeks", () => {
-    for (const p of catalog)
-      for (let week = 8; week <= 42; week++) {
-        const { count, raw } = countForWeight(weightAtWeek(week)!, p.grams!);
-        const scene = sceneForCount(count || raw);
-        expect(scene.rows.reduce((sum, row) => sum + row.whole, 0)).toBe(
-          Math.floor(count || raw),
-        );
-        expect(scene.whole + scene.fraction).toBeCloseTo(count || raw, 7);
-        for (const row of scene.rows) {
-          expect(row.x).toBeGreaterThanOrEqual(0);
-          expect(row.y).toBeGreaterThanOrEqual(0);
-          expect(
-            row.x + (row.whole + (row.fraction > 0 ? 1 : 0)) * scene.cell,
-          ).toBeLessThanOrEqual(400);
-          expect(row.y + scene.cell).toBeLessThanOrEqual(268);
-        }
-      }
-  });
-  it.each([37, 205, 2710, 368500])(
-    "renders %i actual items without a multiplier",
-    (count) => {
-      const scene = sceneForCount(count);
-      expect(scene.whole).toBe(count);
-      expect(scene.rows.reduce((sum, row) => sum + row.whole, 0)).toBe(count);
-      expect(scene).not.toHaveProperty("unit");
-    },
-  );
-  it("keeps fractional and invalid counts explicit", () => {
-    expect(sceneForCount(1.6).whole).toBe(1);
-    expect(sceneForCount(1.6).fraction).toBeCloseTo(0.6);
-    expect(() => sceneForCount(Infinity)).toThrow();
-    expect(() => sceneForCount(-1)).toThrow();
+  it("has increasing volume estimates through weeks 41 and 42", () => {
+    for (let week = 8; week < 42; week++)
+      expect(volumeAtWeek(week + 1)!).toBeGreaterThan(volumeAtWeek(week)!);
+    expect(volumeAtWeek(10)).toBe(3.7);
+    expect(volumeAtWeek(14)).toBe(36.7);
+    expect(volumeAtWeek(42)).toBeCloseTo((3685 / 1.2083) ** (1 / 0.9815));
+    expect(volumeAtWeek(7)).toBeNull();
   });
 });
+
 describe("catalog and queries", () => {
   it("resolves only exact aliases, not unintended varieties", () => {
     expect(findProduce("  Strawberries ")?.id).toBe("strawberry");
     expect(findProduce("baby carrot")).toBeUndefined();
     expect(findProduce("pineapple")).toBeUndefined();
   });
-  it("has sourced positive weights and unique identifiers", () => {
+  it("has automatic volume estimates and unique identifiers", () => {
     expect(new Set(catalog.map((p) => p.id)).size).toBe(catalog.length);
     for (const p of catalog) {
-      expect(p.grams).toBeGreaterThan(0);
-      expect(p.sourceUrl).toMatch(/^https:\/\/fdc.nal.usda.gov\//);
+      expect(p.volumeMl).toBeGreaterThan(0);
+      expect(p.dimensionsCm).toHaveLength(3);
     }
   });
   it("bounds free text and allows international names", () => {

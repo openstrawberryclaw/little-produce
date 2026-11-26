@@ -2,18 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { catalog, findProduce } from "@/lib/catalog";
 import {
-  countForWeight,
+  countForVolume,
   pregnancyAt,
   parseDate,
   validateDueDate,
-  weightAtWeek,
-  WEIGHT_SOURCE,
+  volumeAtWeek,
 } from "@/lib/pregnancy";
-import {
-  clearPreferences,
-  loadPreferences,
-  savePreferences,
-} from "@/lib/storage";
+import { loadPreferences, savePreferences } from "@/lib/storage";
+import { withVolume } from "@/lib/volume";
 import type { Produce, ResolveResult } from "@/lib/types";
 import { ProduceScene } from "@/components/ProduceScene";
 
@@ -36,13 +32,9 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [dateError, setDateError] = useState("");
   const [choices, setChoices] = useState<string[]>([]);
-  const [weightDraft, setWeightDraft] = useState("");
-  const [weightOpen, setWeightOpen] = useState(false);
-  const [weightError, setWeightError] = useState("");
   const [artMessage, setArtMessage] = useState("");
   const [artLoading, setArtLoading] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
-  const [methodOpen, setMethodOpen] = useState(false);
   const requestVersion = useRef(0);
   const artVersion = useRef(0);
   const searchController = useRef<AbortController | null>(null);
@@ -50,8 +42,7 @@ export default function Home() {
   const currentDueDate = useRef(dueDate);
 
   function persist(p: Produce, date: string) {
-    if (p.grams)
-      setStorageWarning(!savePreferences({ dueDate: date, produce: p }));
+    setStorageWarning(!savePreferences({ dueDate: date, produce: p }));
   }
   function applyProduce(p: Produce) {
     currentProduce.current = p;
@@ -87,9 +78,10 @@ export default function Home() {
 
   const status = dueDate && today ? pregnancyAt(dueDate, today) : null;
   const week = status?.week ?? 1;
-  const grams = weightAtWeek(week);
-  const quantity =
-    grams && produce.grams ? countForWeight(grams, produce.grams) : null;
+  const volumeMl = volumeAtWeek(week);
+  const quantity = volumeMl
+    ? countForVolume(volumeMl, withVolume(produce).volumeMl)
+    : null;
 
   async function makeArt(p: Produce) {
     if (p.imageUrl || findProduce(p.id)) return;
@@ -154,12 +146,10 @@ export default function Home() {
     setArtMessage("");
     setMessage("");
     setChoices([]);
-    setWeightError("");
     const local = findProduce(value);
     if (local) {
       applyProduce(local);
       setLoading(false);
-      setWeightOpen(false);
       setProduceEditing(false);
       setQuery("");
       return;
@@ -193,16 +183,10 @@ export default function Home() {
       if (data.status === "clarify") {
         setMessage(data.message);
         setChoices(data.options);
-      } else if (data.status === "ready" || data.status === "needs_weight") {
-        applyProduce(data.produce);
+      } else if (data.status === "ready") {
+        applyProduce(withVolume(data.produce));
         setQuery("");
-        setWeightOpen(data.status === "needs_weight");
-        setProduceEditing(data.status === "needs_weight");
-        setWeightDraft("");
-        if (data.status === "needs_weight")
-          setMessage(
-            `Found ${data.produce.name}. Add the weight of one item to make your comparison.`,
-          );
+        setProduceEditing(false);
         void makeArt(data.produce);
       } else
         setMessage(
@@ -235,46 +219,6 @@ export default function Home() {
     persist(produce, dateDraft);
     setToday(new Date());
     setDateEditing(false);
-  }
-  function saveWeight(event: React.FormEvent) {
-    event.preventDefault();
-    const value = Number(weightDraft);
-    if (!Number.isFinite(value) || value < 0.01 || value > 100000) {
-      setWeightError("Use a weight between 0.01 and 100,000 grams.");
-      return;
-    }
-    applyProduce({
-      ...produce,
-      grams: value,
-      custom: true,
-      sourceLabel: "Your custom weight",
-      sourceUrl: null,
-      portion: "One item, using your own weight",
-    });
-    setWeightOpen(false);
-    setProduceEditing(false);
-    setWeightError("");
-    setMessage("");
-  }
-  function reset() {
-    clearPreferences();
-    currentDueDate.current = "";
-    setDueDate("");
-    setDateDraft("");
-    setDateEditing(false);
-    setProduceEditing(false);
-    setStorageWarning(false);
-    currentProduce.current = catalog[0];
-    setProduce(catalog[0]);
-    setMessage("");
-    setWeightOpen(false);
-    setArtMessage("");
-    setChoices([]);
-    requestVersion.current++;
-    artVersion.current++;
-    searchController.current?.abort();
-    setLoading(false);
-    setArtLoading(false);
   }
   if (!today)
     return (
@@ -411,53 +355,12 @@ export default function Home() {
               </div>
             </div>
           )}
-          {(weightOpen || !produce.grams) && (
-            <form className="weight-form" onSubmit={saveWeight}>
-              <label htmlFor="custom-weight">
-                Weight of one {produce.name}
-              </label>
-              <p className="small">
-                Enter the edible-portion weight in grams. This is saved as a
-                custom estimate.
-              </p>
-              <div className="input-row">
-                <input
-                  id="custom-weight"
-                  type="number"
-                  min="0.01"
-                  max="100000"
-                  step="0.01"
-                  placeholder="Grams"
-                  required
-                  value={weightDraft}
-                  onChange={(e) => setWeightDraft(e.target.value)}
-                />
-                <button className="primary" type="submit">
-                  Use weight
-                </button>
-              </div>
-              {weightError && (
-                <p className="error" role="alert">
-                  {weightError}
-                </p>
-              )}
-              {produce.grams && (
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => setWeightOpen(false)}
-                >
-                  Cancel
-                </button>
-              )}
-            </form>
-          )}
         </section>
         <section
           className="illustration-card"
           aria-label="Produce illustration"
         >
-          <ProduceScene produce={produce} grams={grams} />
+          <ProduceScene produce={produce} volumeMl={volumeMl} />
           {artMessage && (
             <div className="art-status" aria-live="polite">
               {artMessage}
@@ -475,123 +378,34 @@ export default function Home() {
             <h2>
               {quantity ? (
                 <>
-                  At {week} {week === 1 ? "week" : "weeks"}, your baby weighs
-                  about {quantity.label.toLowerCase()}{" "}
+                  Your baby is about the size of {quantity.label.toLowerCase()}{" "}
                   {quantity.count === 1 ? produce.name : produce.plural}.
                 </>
-              ) : !grams ? (
-                "Weight comparisons begin at week 8."
               ) : (
-                `Enter the weight of one ${produce.name} to see the comparison.`
+                "Size comparisons begin at week 8."
               )}
             </h2>
             {quantity && (
               <p className="small">
-                About {new Intl.NumberFormat("en-US").format(grams!)} g ·{" "}
-                {produce.grams} g per {produce.name}
-                {produce.custom ? " · custom weight" : ""}
-              </p>
-            )}
-            {status?.past && (
-              <p className="notice">Your due date has passed.</p>
-            )}
-            {status?.before && (
-              <p className="notice">
-                This due date is before the supported pregnancy window.
+                By volume · about{" "}
+                {volumeMl! >= 1000
+                  ? `${(volumeMl! / 1000).toFixed(1)} L`
+                  : `${Math.round(volumeMl!)} mL`}
               </p>
             )}
           </div>
         </section>
-        <section className="soft-card settings">
-          <p className="small">
-            Comparisons use approximate fetal weight. This is not medical
-            advice.
-          </p>
-          <div className="button-row">
-            <button
-              type="button"
-              onClick={() => {
-                setDateDraft(dueDate);
-                setDateError("");
-                setDateEditing(true);
-              }}
-            >
-              Change due date
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => setMethodOpen(!methodOpen)}
-              aria-expanded={methodOpen}
-              aria-controls="comparison-details"
-            >
-              About comparisons
-            </button>
-          </div>
-          {methodOpen && (
-            <div id="comparison-details" className="method-content">
-              <p>
-                Each full picture shows one item. A partial picture shows the
-                remaining fraction. All items fit together in the container;
-                picture sizes adjust to the quantity.
-              </p>
-              <p>
-                We divide the estimated baby weight by one produce item’s
-                weight, then round the count. This compares weight, not length
-                or volume.
-              </p>
-              <p>
-                <strong>Selected portion:</strong> {produce.portion}
-                {produce.grams ? ` (${produce.grams} g).` : "."}{" "}
-                {produce.sourceUrl && (
-                  <a href={produce.sourceUrl} target="_blank" rel="noreferrer">
-                    {produce.sourceLabel}
-                  </a>
-                )}
-              </p>
-              {!produce.custom && (
-                <p>
-                  USDA weights describe edible material and may exclude peels,
-                  pits, or cores.
-                </p>
-              )}
-              <p>
-                <a href={WEIGHT_SOURCE} target="_blank" rel="noreferrer">
-                  Weekly weights: UNSW Embryology
-                </a>
-                . Weeks 1–7 have no weight estimate. Dates outside the range
-                display week 1 or 42.
-              </p>
-              <p>
-                Custom artwork is generated with AI and may be imperfect. Your
-                due date and custom weights stay on this device.
-              </p>
-              <div className="button-row">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWeightOpen(true);
-                    setProduceEditing(true);
-                    setWeightDraft(produce.grams?.toString() ?? "");
-                  }}
-                >
-                  Set custom weight
-                </button>
-                <button className="text-button" type="button" onClick={reset}>
-                  Clear saved data
-                </button>
-              </div>
-              <a
-                className="source-link"
-                href="https://github.com/openstrawberryclaw/little-produce"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Source code
-              </a>
-            </div>
-          )}
-        </section>
+        <button
+          className="text-button date-link"
+          type="button"
+          onClick={() => {
+            setDateDraft(dueDate);
+            setDateError("");
+            setDateEditing(true);
+          }}
+        >
+          Change due date
+        </button>
         {storageWarning && (
           <p className="notice">
             Your browser couldn’t save these preferences. They will remain

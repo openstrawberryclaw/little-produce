@@ -1,31 +1,27 @@
-# Starter produce data
+# Volume estimates and provenance
 
-Verified against the USDA FoodData Central API on 2026-11-24. All records are SR Legacy. These are representative household portions, not universal weights for the produce.
+## Fetal volume
 
-**The weights describe edible portions.** For example, a banana is weighed without its peel, an avocado without skin or pit, and an apple excludes refuse such as its core. The UI must disclose this basis. Artwork depicts the recognizable produce, not a literal weighing measurement. Broccoli is one stalk, not one whole head or bunch.
+All values are approximate. `lib/pregnancy.ts` uses:
 
-USDA data are public domain / CC0 1.0. Source: U.S. Department of Agriculture, Agricultural Research Service, FoodData Central. The project’s artwork and code have separate licensing.
+- **Weeks 10–14:** 50th-percentile embryo volumes, in mL, from Table 8 of Grantz et al., _Multiethnic Growth Standards for Fetal Body Composition and Organ Volumes Derived from 3D Ultrasonography_: 3.7, 7.4, 14.6, 23.6 and 36.7. [Primary study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11612034/).
+- **Weeks 8–9:** editorial geometric backward estimates from week 10 (0.925 and 1.85 mL), not measured values.
+- **Weeks 15–19:** geometric interpolation between the week-14 volume and the modeled week-20 volume, not measured values.
+- **Weeks 20–42:** estimated volume = (weekly weight / 1.2083)^(1/0.9815). This algebraically inverts the MRI relationship published by Kacem et al., _Fetal Weight Estimation: Comparison of Two-dimensional US and MR Imaging Assessments_, whose study included 20+2 through 42+1 weeks. [Primary study](https://doi.org/10.1148/radiol.12121374). The coefficients and mL/g units are also tabulated in [Bouachba et al.](https://obgyn.onlinelibrary.wiley.com/doi/full/10.1002/uog.29234).
+- Weekly weight inputs for the latter model retain the previous factual transcription from [UNSW Embryology](https://embryology.med.unsw.edu.au/embryology/index.php?title=Fetal_Development). Inverting a weight-prediction equation is an illustrative approximation; it is not a validated individual fetal-volume prediction.
 
-- [API guide and licensing](https://fdc.nal.usda.gov/api-guide/)
-- [Portion and weight documentation](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/)
+Weeks 1–7 have no numeric volume comparison. Completed weeks are calculated from calendar dates. Weeks 41 and 42 have their own increasing estimates; the app clamps at week 42 after that.
 
-| Item           | Grams per item | Original USDA household portion                  | FDC record                                                   |
-| -------------- | -------------: | ------------------------------------------------ | ------------------------------------------------------------ |
-| strawberry     |             18 | 1 large (1-3/8" dia): 18 g                       | [167762](https://fdc.nal.usda.gov/food-search/?query=167762) |
-| blueberry      |           1.36 | 50 berries: 68 g                                 | [171711](https://fdc.nal.usda.gov/food-search/?query=171711) |
-| apple          |            182 | 1 medium (3" dia): 182 g                         | [171688](https://fdc.nal.usda.gov/food-search/?query=171688) |
-| banana         |            118 | 1 medium (7" to 7-7/8" long): 118 g              | [173944](https://fdc.nal.usda.gov/food-search/?query=173944) |
-| orange         |            131 | 1 fruit (2-5/8" dia): 131 g                      | [169097](https://fdc.nal.usda.gov/food-search/?query=169097) |
-| carrot         |             61 | 1 medium: 61 g                                   | [170393](https://fdc.nal.usda.gov/food-search/?query=170393) |
-| potato         |            213 | 1 Potato medium (2-1/4" to 3-1/4" dia): 213 g    | [170026](https://fdc.nal.usda.gov/food-search/?query=170026) |
-| mango          |            336 | 1 fruit without refuse: 336 g                    | [169910](https://fdc.nal.usda.gov/food-search/?query=169910) |
-| broccoli stalk |            151 | 1 stalk: 151 g                                   | [170379](https://fdc.nal.usda.gov/food-search/?query=170379) |
-| grape          |            4.9 | 10 grapes: 49 g                                  | [174683](https://fdc.nal.usda.gov/food-search/?query=174683) |
-| avocado        |            201 | 1 avocado, NS as to Florida or California: 201 g | [171705](https://fdc.nal.usda.gov/food-search/?query=171705) |
-| artichoke      |            128 | 1 artichoke, medium: 128 g                       | [169205](https://fdc.nal.usda.gov/food-search/?query=169205) |
+## Whole produce volume
 
-Blueberries use 68 g / 50 berries = 1.36 g per berry. Grapes use 49 g / 10 grapes = 4.9 g per grape. No cup-to-item conversion was used.
+`lib/volume.ts` contains editorial estimates of typical outer dimensions in centimeters, including the whole fruit’s peel/pit but excluding protruding leaves or stems. They are not measured datasets. Whole-item volume is approximated as an ellipsoid: π × length × width × depth / 6. Curved or irregular produce uses this same simple approximation.
 
-The starter catalog intentionally labels portion size rather than pretending that all produce has one exact weight. Synonyms resolve to these documented portions; unfamiliar cultivars and sizes should be clarified or supplied as a custom weight.
+For new produce names, Workers AI supplies approximate dimensions. The app validates those dimensions and falls back to a known-name or shape-based estimate if they are missing or invalid. It never asks the user to measure anything. All resulting volumes are bounded to 0.1–100,000 mL. Existing custom weights are ignored when migrating preferences.
 
-USDA’s current direct food-detail URLs returned HTTP 404 during verification. Source links therefore use the working Food Search page with the exact FDC ID. Values above were retrieved directly from the primary USDA `/fdc/v1/foods` API, not scraped from third-party nutrition sites.
+Legacy `grams` and USDA links in seed records are historical provenance only. They are no longer used to determine comparisons, and the resolver no longer calls USDA.
+
+## Count and illustration
+
+Count = estimated baby volume / estimated whole-item volume, rounded to a tenth below ten items and a whole item thereafter. Tiny quantities remain explicitly below 0.1. The renderer creates one individual instance per whole item, plus a clipped partial instance when needed. A deterministic contact simulation places and depth-sorts the pieces; natural overlap can hide portions of pieces behind others. Air between items and the container are not included in the summed produce volume.
+
+The approximate scale bar follows the renderer’s equivalent-volume sphere diameter. Actual produce has a different shape and varies in size. Sources checked 2026-11-26.

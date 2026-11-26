@@ -1,3 +1,4 @@
+import { withVolume } from "./volume";
 import type { Produce } from "./types";
 const KEY = "little-produce.preferences.v1";
 export type Preferences = { dueDate: string; produce: Produce };
@@ -18,10 +19,7 @@ export function loadPreferences(): Preferences | null {
       !data.produce ||
       typeof data.produce.id !== "string" ||
       typeof data.produce.name !== "string" ||
-      typeof data.produce.plural !== "string" ||
-      !Number.isFinite(data.produce.grams) ||
-      data.produce.grams < 0.01 ||
-      data.produce.grams > 100000
+      typeof data.produce.plural !== "string"
     )
       return null;
     // Cached user preferences cannot introduce external images or links.
@@ -35,7 +33,7 @@ export function loadPreferences(): Preferences | null {
       !/^https:\/\/fdc\.nal\.usda\.gov\//.test(data.produce.sourceUrl)
     )
       data.produce.sourceUrl = null;
-    return data;
+    return { ...data, produce: withVolume(data.produce) };
   } catch {
     return null;
   }

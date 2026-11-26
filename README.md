@@ -1,21 +1,22 @@
 # Little Produce
 
-A mobile pregnancy app that compares an approximate weekly baby weight with a fruit or vegetable you choose.
+A mobile pregnancy app that shows an approximate weekly baby volume with a fruit or vegetable you choose.
 
 **[Try Little Produce](https://little-produce.route-runner.workers.dev)**
 
-Type any fruit or vegetable, choose a specific variety when asked, and see the most recently completed pregnancy week. Common produce works immediately. New names are identified by Workers AI, matched against USDA portions when possible, and illustrated once for reuse. If a reliable portion is unavailable, enter your own weight; it is clearly labeled as custom.
+Type a fruit or vegetable, set a due date, and see the completed pregnancy week through week 42. The app estimates whole-item volume automatically and draws a naturally settled pile with one instance for every item in the displayed count. Users never enter or edit measurements.
 
 ## Features
 
-- Due date and produce preference saved in your browser.
-- Completed pregnancy weeks calculated using local calendar dates.
-- One picture per item, with a partial picture for fractions. All items fit together in a bowl, basket, or tray; there are no multipliers or scrolling inside the image.
-- Ambiguous names, unavailable weights, image failures, and storage restrictions handled explicitly.
-- Twelve USDA-backed produce records and original SVG illustrations for offline development.
-- Shared caching, daily operation limits and an atomic image-generation lock.
+- Due date and selected produce saved on the device, including migration from earlier saved preferences.
+- Automatic whole-item volume estimates from typical dimensions; no edible-weight comparison or USDA lookup.
+- An irregular, depth-sorted pile with individual rotations, overlap, contact shadows and an approximate scale bar.
+- A fixed, deterministic item count, including a partial final item when needed. No grid, tile pattern, or quantity multipliers.
+- Completed weeks 41 and 42 continue after the due date.
+- No week slider, comparison panel, medical disclaimer, or editable estimates in the interface.
+- Twelve bundled illustrations; free-text names, automatic estimated dimensions, cached AI illustrations and operation quotas.
 
-The comparison is **by weight**, not length or volume. USDA weights are edible portions: an image may show a peel or pit that is excluded from the source weight. Weeks 1–7 have no numeric comparison. This is a playful approximation, not a measurement of an individual baby or medical advice.
+The model and its approximations are documented in [data/SOURCES.md](data/SOURCES.md). Fruit sizes vary. The comparison uses the volume of the fruit itself, excluding air between pieces in the pile. Perspective and occlusion mean some pieces sit behind others; the renderer still places the exact displayed quantity.
 
 ## Run locally without credentials
 
@@ -26,7 +27,7 @@ npm ci
 npm run dev:offline
 ```
 
-Open `http://localhost:8788`. Offline mode supports the twelve bundled items, due dates, the completed week, and custom weights. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
+Open `http://localhost:8788`. Offline mode supports the twelve bundled items, due dates, the completed week, and automatic volume estimates. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
 
 For fast frontend editing, `npm run dev` starts Next.js at `http://localhost:3100`. Only bundled choices work on this frontend-only server; `/api/*` routes run in the Worker preview.
 
@@ -37,7 +38,7 @@ npm run check
 npm run format
 ```
 
-Tests cover date boundaries, invalid dates, fractions, actual item counts across all supported weeks, aliases, portion filtering, and API boundaries. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
+Tests cover date boundaries, invalid dates, fractions, exact pile counts, volume estimates, legacy preferences, aliases, and API boundaries. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
 
 ## Deploy your own copy
 
@@ -63,14 +64,6 @@ This is an independent project and deployment from Strawberry Baby Size.
 
 Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-instruct-fast` for names and `@cf/black-forest-labs/flux-1-schnell` for pictures. No browser-visible API keys are used. Cloudflare AI availability, account limits, and billing apply.
 
-For higher USDA lookup limits, obtain a [FoodData Central key](https://fdc.nal.usda.gov/api-guide/) and set it as a Worker secret:
-
-```sh
-npx wrangler secret put USDA_API_KEY
-```
-
-Without that secret, lookups use USDA's documented public `DEMO_KEY`, capped at six new lookups per UTC hour (at most twelve USDA requests). Missing results or exhausted quotas lead to the custom-weight flow. Configure your own key for meaningful production traffic. AI is not used to invent weight estimates.
-
 ### Limits and caching
 
 `DAILY_IMAGES` defaults to 12 and `DAILY_RESOLUTIONS` to 50 per UTC day across all visitors. Failed attempts count. Set either to `0` to disable that operation. These are operation limits, not a guaranteed currency spending cap; configure provider budgets or billing alerts separately.
@@ -81,16 +74,17 @@ Normalized produce records and aliases live in D1. Generated image bytes live in
 
 ## Privacy
 
-Due dates, current weeks, and custom weights stay on your device. The produce API receives the produce name; the host processes ordinary HTTP metadata such as IP addresses. New produce names are sent to Workers AI and recognized names may be sent to USDA. Canonical produce records and illustrations are shared across visitors. Don't enter personal details in the produce field. Remove local data with **About comparisons → Clear saved data**.
+Due dates and current weeks stay on your device. The produce API receives the produce name; the host processes ordinary HTTP metadata such as IP addresses. New produce names are sent to Workers AI, which returns approximate whole-item dimensions. Canonical produce records and illustrations are shared across visitors. Don't enter personal details in the produce field. Remove saved preferences using the browser’s site-data controls.
 
 There are no accounts, analytics scripts, external fonts, or user databases. Worker observability is disabled by default. Hosting providers may maintain infrastructure logs.
 
 ## Architecture
 
 - `app/`, `components/`: Next.js/React static frontend and SVG illustrations.
-- `lib/pregnancy.ts`: calendar arithmetic, sourced weekly weights, quantity formatting and individual-item layout.
-- `data/seed-produce.json`: verified initial records, not an allowlist.
-- `worker/index.ts`: resolution, USDA lookup, AI illustration, caching and quotas.
+- `lib/pregnancy.ts`: calendar arithmetic, the weekly volume model and quantity formatting.
+- `lib/volume.ts`, `lib/pile.ts`: automatic produce estimates and deterministic pile geometry.
+- `data/seed-produce.json`: initial produce identities and legacy weight provenance, not an allowlist; active dimensions are in `lib/volume.ts`.
+- `worker/index.ts`: resolution, dimension estimation, AI illustration, caching and quotas.
 - `migrations/`: D1 schema.
 - `wrangler.offline.jsonc`: isolated local development without AI bindings.
 

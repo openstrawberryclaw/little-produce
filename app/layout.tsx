@@ -3,7 +3,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Little Produce",
   description:
-    "Weekly pregnancy weight comparisons using your choice of fruit or vegetable.",
+    "Weekly pregnancy size comparisons using your choice of fruit or vegetable.",
   applicationName: "Little Produce",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

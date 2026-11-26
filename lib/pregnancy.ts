@@ -48,16 +48,16 @@ export function validateDueDate(value: string, today = new Date()) {
     ? "Please check the year and date."
     : null;
 }
-export function countForWeight(grams: number, itemGrams: number) {
+export function countForVolume(volumeMl: number, itemVolumeMl: number) {
   if (
-    !Number.isFinite(grams) ||
-    grams <= 0 ||
-    !Number.isFinite(itemGrams) ||
-    itemGrams < 0.01 ||
-    itemGrams > 100000
+    !Number.isFinite(volumeMl) ||
+    volumeMl <= 0 ||
+    !Number.isFinite(itemVolumeMl) ||
+    itemVolumeMl < 0.1 ||
+    itemVolumeMl > 100000
   )
-    throw new Error("Use a weight between 0.01 and 100,000 grams.");
-  const raw = grams / itemGrams;
+    throw new Error("Invalid produce volume.");
+  const raw = volumeMl / itemVolumeMl;
   const count =
     raw < 0.1 ? 0 : raw < 10 ? Math.round(raw * 10) / 10 : Math.round(raw);
   return {
@@ -71,42 +71,16 @@ export function countForWeight(grams: number, itemGrams: number) {
           ),
   };
 }
-export function sceneForCount(count: number) {
-  if (!Number.isFinite(count) || count < 0)
-    throw new Error("Count must be finite and nonnegative.");
-  const whole = Math.floor(count);
-  const fraction = count - whole;
-  const items = whole + (fraction > 0 ? 1 : 0);
-  const rowCount = Math.max(1, Math.ceil(Math.sqrt(items / 2)));
-  // Pack the exact quantity into an oval, keeping every item in one scene.
-  const widths = Array.from({ length: rowCount }, (_, row) =>
-    Math.sqrt(1 - ((2 * (row + 0.5)) / rowCount - 1) ** 2),
-  );
-  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
-  const shares = widths.map((width) => (items * width) / totalWidth);
-  const lengths = shares.map(Math.floor);
-  const remaining = items - lengths.reduce((sum, length) => sum + length, 0);
-  shares
-    .map((share, index) => ({ index, remainder: share - lengths[index] }))
-    .sort((a, b) => b.remainder - a.remainder)
-    .slice(0, remaining)
-    .forEach(({ index }) => lengths[index]++);
-  const cell = Math.min(
-    104,
-    304 / Math.max(1, ...lengths),
-    176 / (1 + (rowCount - 1) * 0.82),
-  );
-  const height = cell * (1 + (rowCount - 1) * 0.82);
-  const lastRow = lengths.findLastIndex((length) => length > 0);
-  return {
-    whole,
-    fraction,
-    cell,
-    rows: lengths.map((length, index) => ({
-      whole: length - (fraction > 0 && index === lastRow ? 1 : 0),
-      fraction: index === lastRow ? fraction : 0,
-      x: 200 - (length * cell) / 2,
-      y: 174 - height / 2 + index * cell * 0.82,
-    })),
-  };
+
+// 10–14: NICHD Fetal 3D Study, table 8 median embryo volumes (mL).
+// 8–9: backward geometric estimate; 15–19: geometric interpolation.
+// 20–42: invert Kacem's published EFW = 1.2083 * FBV^0.9815 model.
+export function volumeAtWeek(week: number): number | null {
+  const weight = weightAtWeek(week);
+  if (weight === null) return null;
+  if (week < 10) return 3.7 / 2 ** (10 - week);
+  if (week <= 14) return [3.7, 7.4, 14.6, 23.6, 36.7][week - 10];
+  const at20 = (weightAtWeek(20)! / 1.2083) ** (1 / 0.9815);
+  if (week < 20) return 36.7 * (at20 / 36.7) ** ((week - 14) / 6);
+  return (weight / 1.2083) ** (1 / 0.9815);
 }

@@ -1,54 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import worker, { selectPortion, type Env } from "../worker/index";
-describe("USDA portions", () => {
-  it("accepts fractional dimensions on a whole fruit", () => {
-    expect(
-      selectPortion([
-        { amount: 1, gramWeight: 58, modifier: "fruit (2-1/8 inch dia)" },
-      ])?.grams,
-    ).toBe(58);
-    expect(
-      selectPortion([
-        { amount: 1, gramWeight: 69, modifier: "1/8 of medium melon" },
-      ]),
-    ).toBeNull();
-  });
-  it("uses one countable item and rejects cups or sliced servings", () => {
-    expect(
-      selectPortion([
-        { amount: 1, gramWeight: 240, modifier: "cup, chopped" },
-        { amount: 50, gramWeight: 68, modifier: "berries" },
-      ]),
-    ).toEqual({ grams: 1.36, label: "1 berries; edible portion" });
-    expect(
-      selectPortion([{ amount: 1, gramWeight: 12, modifier: "slice" }]),
-    ).toBeNull();
-    expect(
-      selectPortion([
-        {
-          amount: 1,
-          gramWeight: 69,
-          modifier: "medium (1/8 of medium melon)",
-          portionDescription: "wedge",
-        },
-      ]),
-    ).toBeNull();
-    expect(
-      selectPortion([
-        { amount: 1, gramWeight: 100, modifier: "half of one medium fruit" },
-      ]),
-    ).toBeNull();
-    expect(
-      selectPortion([{ amount: 0, gramWeight: 50, modifier: "fruit" }]),
-    ).toBeNull();
-    expect(
-      selectPortion([
-        { amount: 1, gramWeight: 300, modifier: "large" },
-        { amount: 1, gramWeight: 182, modifier: "medium" },
-      ])?.grams,
-    ).toBe(182);
-  });
-});
+import worker, { type Env } from "../worker/index";
 describe("API boundary", () => {
   const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
   it("rejects cross-origin paid operations before calling storage or AI", async () => {
@@ -70,10 +21,48 @@ describe("API boundary", () => {
     );
     expect(result.status).toBe(404);
   });
+  it("automatically upgrades a cached item with no weight to a ready volume", async () => {
+    const old = {
+      id: "pitaya",
+      name: "pitaya",
+      plural: "pitayas",
+      kind: "berry",
+      grams: null,
+    };
+    const db = {
+      prepare: (sql: string) => {
+        const statement = {
+          bind: () => statement,
+          run: async () => ({}),
+          first: async () =>
+            sql.includes("JOIN produce")
+              ? { record: JSON.stringify(old), art_status: "ready" }
+              : { count: 1 },
+        };
+        return statement;
+      },
+    };
+    const result = await worker.fetch(
+      new Request("https://produce.test/api/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "pitaya" }),
+      }),
+      { DB: db } as unknown as Env,
+      context,
+    );
+    const data = (await result.json()) as {
+      status: string;
+      produce: { volumeMl: number; portion: string };
+    };
+    expect(data.status).toBe("ready");
+    expect(data.produce.volumeMl).toBeCloseTo(452.39);
+    expect(data.produce.portion).not.toMatch(/weight|enter|custom/);
+  });
   it("serves health without disclosing secrets", async () => {
     const result = await worker.fetch(
       new Request("https://produce.test/api/health"),
-      { OFFLINE: "true", USDA_API_KEY: "private-test-key" } as Env,
+      { OFFLINE: "true" } as Env,
       context,
     );
     expect(await result.json()).toEqual({ ok: true, mode: "offline" });

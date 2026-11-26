@@ -1,6 +1,7 @@
+import { withVolume } from "./volume";
 import records from "@/data/seed-produce.json";
 import type { Produce } from "./types";
-export const catalog = records as Produce[];
+export const catalog = (records as Produce[]).map((p) => withVolume(p));
 export function normalizeQuery(value: string) {
   return value
     .normalize("NFKC")

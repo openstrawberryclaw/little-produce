@@ -13,6 +13,8 @@ export type Produce = {
   plural: string;
   aliases: string[];
   grams: number | null;
+  volumeMl?: number;
+  dimensionsCm?: [number, number, number];
   portion: string;
   sourceUrl: string | null;
   sourceLabel: string;
@@ -24,6 +26,6 @@ export type Produce = {
   custom?: boolean;
 };
 export type ResolveResult =
-  | { status: "ready" | "needs_weight"; produce: Produce }
+  | { status: "ready"; produce: Produce }
   | { status: "clarify"; message: string; options: string[] }
   | { status: "error"; message: string };
