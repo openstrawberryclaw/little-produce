@@ -1,6 +1,6 @@
 # Little Produce
 
-A little bigger. A little sweeter. A pregnancy companion that compares an approximate weekly baby weight with a fruit or vegetable you choose.
+A mobile pregnancy app that compares an approximate weekly baby weight with a fruit or vegetable you choose.
 
 **[Try Little Produce](https://little-produce.route-runner.workers.dev)**
 
@@ -10,7 +10,7 @@ Type any fruit or vegetable, choose a specific variety when asked, and explore w
 
 - Due date and produce preference saved in your browser.
 - Completed pregnancy weeks calculated using local calendar dates.
-- Individual items, fractions, or labeled groups based on the caption's rounded quantity.
+- One picture per item, with a partial picture for fractions. Large quantities scroll; there are no multipliers.
 - Ambiguous names, unavailable weights, image failures, and storage restrictions handled explicitly.
 - Twelve USDA-backed produce records and original SVG illustrations for offline development.
 - Shared caching, daily operation limits and an atomic image-generation lock.
@@ -37,7 +37,7 @@ npm run check
 npm run format
 ```
 
-Tests cover date boundaries, invalid dates, fractions, bounded quantity scenes, aliases, portion filtering, and API boundaries. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
+Tests cover date boundaries, invalid dates, fractions, actual item counts across all supported weeks, aliases, portion filtering, and API boundaries. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
 
 ## Deploy your own copy
 
@@ -81,14 +81,14 @@ Normalized produce records and aliases live in D1. Generated image bytes live in
 
 ## Privacy
 
-Due dates, current weeks, and custom weights stay on your device. The produce API receives the produce name; the host processes ordinary HTTP metadata such as IP addresses. New produce names are sent to Workers AI and recognized names may be sent to USDA. Canonical produce records and illustrations are shared across visitors. Don't enter personal details in the produce field. Remove local data with **A little context → Clear saved preferences**.
+Due dates, current weeks, and custom weights stay on your device. The produce API receives the produce name; the host processes ordinary HTTP metadata such as IP addresses. New produce names are sent to Workers AI and recognized names may be sent to USDA. Canonical produce records and illustrations are shared across visitors. Don't enter personal details in the produce field. Remove local data with **About comparisons → Clear saved data**.
 
 There are no accounts, analytics scripts, external fonts, or user databases. Worker observability is disabled by default. Hosting providers may maintain infrastructure logs.
 
 ## Architecture
 
 - `app/`, `components/`: Next.js/React static frontend and SVG illustrations.
-- `lib/pregnancy.ts`: calendar arithmetic, sourced weekly weights, quantity formatting and grouping.
+- `lib/pregnancy.ts`: calendar arithmetic, sourced weekly weights, quantity formatting and individual-item layout.
 - `data/seed-produce.json`: verified initial records, not an allowlist.
 - `worker/index.ts`: resolution, USDA lookup, AI illustration, caching and quotas.
 - `migrations/`: D1 schema.

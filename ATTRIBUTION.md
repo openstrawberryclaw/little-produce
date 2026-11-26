@@ -20,4 +20,4 @@ Weeks 8–42 support comparisons. Weeks 1–7 have no numeric estimate. Values a
 
 ## Runtime images
 
-Custom illustrations use [Cloudflare Workers AI / FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Illustrations can be imperfect; quantities, grouping and labels are controlled by application code.
+Custom illustrations use [Cloudflare Workers AI / FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Illustrations can be imperfect; individual quantities and labels are controlled by application code.

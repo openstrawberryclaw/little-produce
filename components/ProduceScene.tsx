@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { countForWeight, sceneForCount } from "@/lib/pregnancy";
 import type { Produce } from "@/lib/types";
 import { ProduceArt } from "./ProduceArt";
@@ -9,64 +10,102 @@ export function ProduceScene({
   produce: Produce;
   grams: number | null;
 }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   if (!grams || !produce.grams)
     return (
-      <div className="scene single-scene" aria-hidden="true">
+      <div className="single-scene" aria-hidden="true">
         <ProduceArt produce={produce} />
       </div>
     );
   const quantity = countForWeight(grams, produce.grams);
-  const scene = sceneForCount(quantity.count);
-  const tiles = [
-    ...Array(scene.whole).fill(1),
-    ...(scene.fraction ? [scene.fraction] : []),
-  ] as number[];
-  if (!tiles.length) tiles.push(0.04);
+  const scene = sceneForCount(quantity.count || quantity.raw);
+  const cell = 64;
+  const x = scene.lastRowItems * cell;
+  const y = scene.fullRows * cell;
+  const label = `${quantity.label.toLowerCase()} ${quantity.count === 1 ? produce.name : produce.plural}`;
   return (
-    <div className="scene-wrap">
+    <>
       <div
-        className={`scene ${tiles.length <= 4 ? "few" : tiles.length > 18 ? "many" : ""}`}
-        role="img"
-        aria-label={`An illustration representing ${quantity.label.toLowerCase()} ${quantity.count === 1 ? produce.name : produce.plural} by weight. ${scene.unit > 1 ? `Each full picture represents ${scene.unit} items.` : "A partial picture represents a fraction of one item."}`}
+        key={`${produce.id}-${grams}-${produce.grams}`}
+        className="scene-window"
+        tabIndex={scene.rows > 16 ? 0 : undefined}
+        role={scene.rows > 16 ? "region" : undefined}
+        aria-label={
+          scene.rows > 16
+            ? `All ${label}. Scroll to see every item.`
+            : undefined
+        }
       >
-        {tiles.map((fraction, i) => (
-          <div
-            className="produce-tile"
-            key={i}
-            aria-hidden="true"
-            style={{ transform: `rotate(${[-9, 6, -4, 10, 0][i % 5]}deg)` }}
-          >
-            {fraction < 1 ? (
-              <div className="fraction-tile">
-                <div className="ghost">
-                  <ProduceArt produce={produce} />
-                </div>
-                <div
-                  className="filled"
-                  style={{ clipPath: `inset(${(1 - fraction) * 100}% 0 0 0)` }}
-                >
-                  <ProduceArt produce={produce} />
-                </div>
-              </div>
-            ) : (
-              <ProduceArt produce={produce} />
-            )}
-            <span className="image-fallback">{produce.emoji}</span>
-            {scene.unit > 1 && (
-              <span className="group-label">
-                × {Math.round(fraction * scene.unit)}
-              </span>
-            )}
-          </div>
-        ))}
+        <svg
+          className="quantity-scene"
+          viewBox={`0 0 ${scene.columns * cell} ${scene.rows * cell}`}
+          role="img"
+          aria-label={`${label} by weight. Each picture is one ${produce.name}${scene.fraction ? ", with a partial picture for the remaining fraction" : ""}.`}
+        >
+          <defs>
+            <pattern
+              id={`items-${id}`}
+              patternUnits="userSpaceOnUse"
+              width={cell}
+              height={cell}
+              viewBox="0 0 190 190"
+            >
+              <ProduceArt produce={produce} inSvg />
+            </pattern>
+            <clipPath id={`fraction-${id}`}>
+              <rect
+                x={x}
+                y={y + (1 - scene.fraction) * cell}
+                width={cell}
+                height={scene.fraction * cell}
+              />
+            </clipPath>
+          </defs>
+          {scene.fullRows > 0 && (
+            <rect
+              data-testid="full-rows"
+              x="0"
+              y="0"
+              width={scene.columns * cell}
+              height={scene.fullRows * cell}
+              fill={`url(#items-${id})`}
+            />
+          )}
+          {scene.lastRowItems > 0 && (
+            <rect
+              data-testid="last-row"
+              x="0"
+              y={y}
+              width={scene.lastRowItems * cell}
+              height={cell}
+              fill={`url(#items-${id})`}
+            />
+          )}
+          {scene.fraction > 0 && (
+            <>
+              <rect
+                x={x}
+                y={y}
+                width={cell}
+                height={cell}
+                fill={`url(#items-${id})`}
+                opacity=".12"
+              />
+              <rect
+                x={x}
+                y={y}
+                width={cell}
+                height={cell}
+                fill={`url(#items-${id})`}
+                clipPath={`url(#fraction-${id})`}
+              />
+            </>
+          )}
+        </svg>
       </div>
-      <p className="scene-legend">
-        {quantity.count === 0
-          ? "A tiny fraction of one"
-          : scene.unit > 1
-            ? `Each full illustration represents ${scene.unit} ${produce.plural}`
-            : "One illustration = one item · a partial fill = a fraction"}
-      </p>
-    </div>
+      {scene.rows > 16 && (
+        <p className="scroll-hint">Scroll to see all {label}.</p>
+      )}
+    </>
   );
 }

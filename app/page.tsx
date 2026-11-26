@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { catalog, findProduce } from "@/lib/catalog";
 import {
   countForWeight,
   pregnancyAt,
+  parseDate,
   validateDueDate,
   weightAtWeek,
   WEIGHT_SOURCE,
@@ -15,7 +15,6 @@ import {
   savePreferences,
 } from "@/lib/storage";
 import type { Produce, ResolveResult } from "@/lib/types";
-import { ProduceArt } from "@/components/ProduceArt";
 import { ProduceScene } from "@/components/ProduceScene";
 
 const starters = ["strawberry", "avocado", "carrot", "blueberry"];
@@ -25,28 +24,14 @@ type ArtResponse = {
   imageUrl?: string;
   message?: string;
 };
-function Sprout() {
-  return (
-    <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
-      <path
-        d="M18 31V17"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M18 20C5 21 4 9 4 9C18 8 19 18 18 20M18 15C17 4 31 4 31 4C32 17 21 19 18 15"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
 export default function Home() {
   const [produce, setProduce] = useState<Produce>(catalog[0]);
   const [dueDate, setDueDate] = useState("");
   const [dateDraft, setDateDraft] = useState("");
-  const [previewWeek, setPreviewWeek] = useState<number | null>(20);
+  const [previewWeek, setPreviewWeek] = useState<number | null>(null);
   const [today, setToday] = useState<Date | null>(null);
+  const [dateEditing, setDateEditing] = useState(false);
+  const [produceEditing, setProduceEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -113,9 +98,7 @@ export default function Home() {
     if (p.imageUrl || findProduce(p.id)) return;
     const version = ++artVersion.current;
     setArtLoading(true);
-    setArtMessage(
-      "Painting your produce… You can explore every week while you wait.",
-    );
+    setArtMessage("Generating image…");
     try {
       let response = await fetch(`/api/art/${p.id}`, {
         method: "POST",
@@ -157,15 +140,10 @@ export default function Home() {
         });
         setArtMessage("");
       } else
-        setArtMessage(
-          data.message ||
-            "Your comparison is ready. The custom illustration is still unavailable; you can retry it below.",
-        );
+        setArtMessage(data.message || "Image unavailable. Retry the image.");
     } catch {
       if (version === artVersion.current)
-        setArtMessage(
-          "Your comparison is ready. The illustration took a little too long; try it again below.",
-        );
+        setArtMessage("Image generation timed out. Retry the image.");
     } finally {
       if (version === artVersion.current) setArtLoading(false);
     }
@@ -185,11 +163,12 @@ export default function Home() {
       applyProduce(local);
       setLoading(false);
       setWeightOpen(false);
+      setProduceEditing(false);
       setQuery("");
       return;
     }
     if (!value.trim()) {
-      setMessage("Type a fruit or vegetable to get started.");
+      setMessage("Enter a fruit or vegetable.");
       return;
     }
     const controller = new AbortController();
@@ -221,6 +200,7 @@ export default function Home() {
         applyProduce(data.produce);
         setQuery("");
         setWeightOpen(data.status === "needs_weight");
+        setProduceEditing(data.status === "needs_weight");
         setWeightDraft("");
         if (data.status === "needs_weight")
           setMessage(
@@ -258,6 +238,7 @@ export default function Home() {
     setPreviewWeek(null);
     persist(produce, dateDraft);
     setToday(new Date());
+    setDateEditing(false);
   }
   function saveWeight(event: React.FormEvent) {
     event.preventDefault();
@@ -275,6 +256,7 @@ export default function Home() {
       portion: "One item, using your own weight",
     });
     setWeightOpen(false);
+    setProduceEditing(false);
     setWeightError("");
     setMessage("");
   }
@@ -283,7 +265,9 @@ export default function Home() {
     currentDueDate.current = "";
     setDueDate("");
     setDateDraft("");
-    setPreviewWeek(20);
+    setPreviewWeek(null);
+    setDateEditing(false);
+    setProduceEditing(false);
     setStorageWarning(false);
     currentProduce.current = catalog[0];
     setProduce(catalog[0]);
@@ -297,461 +281,373 @@ export default function Home() {
     setLoading(false);
     setArtLoading(false);
   }
+  if (!today)
+    return (
+      <main className="app-shell">
+        <div className="soft-card loading">Loading…</div>
+      </main>
+    );
+
+  if (!dueDate || dateEditing)
+    return (
+      <main className="app-shell setup">
+        <section className="soft-card setup-card">
+          <p className="app-name">Little Produce</p>
+          <h1>{dueDate ? "Change due date" : "When is your due date?"}</h1>
+          <p className="supporting">
+            Your due date determines the current pregnancy week.
+          </p>
+          <form onSubmit={saveDate}>
+            <label htmlFor="due-date">Due date</label>
+            <input
+              id="due-date"
+              name="due-date"
+              type="date"
+              value={dateDraft}
+              required
+              onChange={(e) => {
+                setDateDraft(e.target.value);
+                setDateError("");
+              }}
+              aria-describedby={dateError ? "date-error" : "privacy-note"}
+            />
+            {dateError && (
+              <p className="error" id="date-error" role="alert">
+                {dateError}
+              </p>
+            )}
+            <div className="button-row">
+              <button className="primary" type="submit">
+                {dueDate ? "Update due date" : "Save due date"}
+              </button>
+              {dueDate && (
+                <button type="button" onClick={() => setDateEditing(false)}>
+                  Cancel
+                </button>
+              )}
+            </div>
+            <p id="privacy-note" className="small">
+              Stored only on this device.
+            </p>
+          </form>
+        </section>
+      </main>
+    );
 
   return (
-    <main>
-      <header className="site-header">
-        <Link className="brand" href="/" aria-label="Little Produce home">
-          <span className="brand-mark">
-            <Sprout />
-          </span>
-          <span>
-            little produce<span className="brand-period">.</span>
-          </span>
-        </Link>
-        <a
-          className="source-link"
-          href="https://github.com/openstrawberryclaw/little-produce"
-          target="_blank"
-          rel="noreferrer"
-        >
-          View source
-        </a>
-      </header>
-      <section className="intro">
-        <div className="eyebrow">
-          <span className="tiny-spark" aria-hidden="true">
-            ✳
-          </span>{" "}
-          SMALL BEGINNINGS, DELICIOUS COMPARISONS
-        </div>
-        <h1>
-          A little bigger.
-          <br />
-          <em>A little sweeter.</em>
-        </h1>
-        <p>
-          Your growing little one, measured in your favorite fruit or vegetable.
-          <br className="desktop-break" /> Pick something you love. Watch them
-          grow.
-        </p>
-        <div className="hero-doodle" aria-hidden="true">
-          <ProduceArt produce={catalog.find((p) => p.id === "carrot")!} />
-          <span>growing, growing…</span>
-        </div>
-      </section>
+    <main className="app-shell">
       <div className="dashboard">
-        <aside className="controls">
-          <section className="control-card">
-            <div className="card-heading">
-              <span className="line-icon" aria-hidden="true">
-                ☼
-              </span>
-              <h2>Your little one</h2>
+        <header className="soft-card week-header">
+          <p className="app-name">Little Produce</p>
+          <h1>Week {week}</h1>
+          <p className="small">
+            Due{" "}
+            {new Intl.DateTimeFormat("en-US", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            }).format(parseDate(dueDate)!)}
+          </p>
+        </header>
+        {status && (
+          <section className="week-summary" aria-label="Pregnancy progress">
+            <div>
+              <p>Completed week</p>
+              <strong>Week {status.week}</strong>
             </div>
-            <p className="control-description">
-              A due date makes this journey yours.
-            </p>
-            <form onSubmit={saveDate}>
-              <label htmlFor="due-date">Due date</label>
-              <div className="date-row">
+            <div>
+              <p>Remaining</p>
+              <strong>
+                {status.past
+                  ? "Due date passed"
+                  : status.remainingDays === 0
+                    ? "Due today"
+                    : `${Math.ceil(status.remainingDays / 7)} ${Math.ceil(status.remainingDays / 7) === 1 ? "week" : "weeks"} to go`}
+              </strong>
+            </div>
+          </section>
+        )}
+        <section className="soft-card produce-control">
+          <div className="control-heading">
+            <div>
+              <p className="small">Compare with</p>
+              <strong className="produce-name">{produce.name}</strong>
+            </div>
+            <button
+              type="button"
+              onClick={() => setProduceEditing(!produceEditing)}
+              aria-expanded={produceEditing}
+              aria-controls="produce-fields"
+            >
+              {produceEditing ? "Close" : "Change"}
+            </button>
+          </div>
+          {produceEditing && (
+            <div id="produce-fields">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void choose(query);
+                }}
+              >
+                <label htmlFor="produce-query">Fruit or vegetable</label>
+                <div className="input-row">
+                  <input
+                    id="produce-query"
+                    placeholder="e.g. apple, carrot, dragon fruit"
+                    maxLength={70}
+                    value={query}
+                    autoComplete="off"
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <button className="primary" type="submit" disabled={loading}>
+                    {loading ? "Finding…" : "Use"}
+                  </button>
+                </div>
+              </form>
+              <div className="suggestions">
+                {starters.map((id) => {
+                  const p = catalog.find((x) => x.id === id)!;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={produce.id === id}
+                      onClick={() => void choose(id)}
+                    >
+                      {p.emoji} {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div aria-live="polite">
+                {message && <p className="notice">{message}</p>}
+                {choices.length > 0 && (
+                  <div className="choices">
+                    {choices.map((choice) => (
+                      <button key={choice} onClick={() => void choose(choice)}>
+                        {choice}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {(weightOpen || !produce.grams) && (
+            <form className="weight-form" onSubmit={saveWeight}>
+              <label htmlFor="custom-weight">
+                Weight of one {produce.name}
+              </label>
+              <p className="small">
+                Enter the edible-portion weight in grams. This is saved as a
+                custom estimate.
+              </p>
+              <div className="input-row">
                 <input
-                  id="due-date"
-                  type="date"
-                  value={dateDraft}
-                  onChange={(e) => {
-                    setDateDraft(e.target.value);
-                    setDateError("");
-                  }}
-                  aria-describedby={dateError ? "date-error" : "privacy-note"}
+                  id="custom-weight"
+                  type="number"
+                  min="0.01"
+                  max="100000"
+                  step="0.01"
+                  placeholder="Grams"
+                  required
+                  value={weightDraft}
+                  onChange={(e) => setWeightDraft(e.target.value)}
                 />
-                <button className="small-button" type="submit">
-                  {dueDate ? "Update" : "Save"}
+                <button className="primary" type="submit">
+                  Use weight
                 </button>
               </div>
-              {dateError && (
-                <p id="date-error" className="error" role="alert">
-                  {dateError}
+              {weightError && (
+                <p className="error" role="alert">
+                  {weightError}
                 </p>
               )}
-              <p id="privacy-note" className="privacy-note">
-                <span aria-hidden="true">♧</span> Your due date stays on this
-                device.
-              </p>
-            </form>
-            {status && (
-              <div className="due-summary">
-                <strong>
-                  Week {status.week} <small>+ {status.days} days</small>
-                </strong>
-                <span>
-                  {status.before
-                    ? "Your journey is still ahead"
-                    : status.past
-                      ? "Your due date has passed"
-                      : status.remainingDays === 0
-                        ? "Your due date is today"
-                        : `${status.remainingDays} days until your due date`}
-                </span>
-              </div>
-            )}
-          </section>
-          <section className="control-card produce-control">
-            <div className="card-heading">
-              <span className="line-icon" aria-hidden="true">
-                ♧
-              </span>
-              <h2>Pick your produce</h2>
-            </div>
-            <p className="control-description">
-              Anything from a blueberry to a butternut squash.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void choose(query);
-              }}
-            >
-              <label htmlFor="produce-query" className="visually-hidden">
-                Fruit or vegetable
-              </label>
-              <div className="search-wrap">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
+              {produce.grams && (
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => setWeightOpen(false)}
                 >
-                  <circle
-                    cx="10"
-                    cy="10"
-                    r="6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                  />
-                  <path
-                    d="M15 15l5 5"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <input
-                  id="produce-query"
-                  placeholder="Try “dragon fruit”"
-                  maxLength={70}
-                  autoComplete="off"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <span className="spinner" />
-                    Finding your produce…
-                  </>
-                ) : (
-                  "Make it my comparison"
-                )}
-              </button>
+                  Cancel
+                </button>
+              )}
             </form>
-            <p className="suggestion-label">Or try a little inspiration</p>
-            <div className="suggestions">
-              {starters.map((id) => {
-                const p = catalog.find((x) => x.id === id)!;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={produce.id === id ? "selected" : ""}
-                    aria-pressed={produce.id === id}
-                    onClick={() => void choose(id)}
-                  >
-                    <span aria-hidden="true">{p.emoji}</span>
-                    {p.name}
-                  </button>
-                );
-              })}
-            </div>
-            <div aria-live="polite">
-              {message && <p className="notice">{message}</p>}
-              {choices.length > 0 && (
-                <div className="clarifications">
-                  {choices.map((c) => (
-                    <button
-                      className="choice-button"
-                      key={c}
-                      onClick={() => void choose(c)}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {(weightOpen || !produce.grams) && (
-              <form className="weight-form" onSubmit={saveWeight}>
-                <label htmlFor="custom-weight">
-                  Weight of one {produce.name}
-                </label>
-                <p>
-                  Use an edible-portion weight in grams. This will be labeled as
-                  your own estimate.
-                </p>
-                <div className="weight-row">
-                  <input
-                    type="number"
-                    id="custom-weight"
-                    min="0.01"
-                    max="100000"
-                    step="0.01"
-                    placeholder="e.g. 150"
-                    value={weightDraft}
-                    onChange={(e) => setWeightDraft(e.target.value)}
-                    required
-                  />
-                  <span>g</span>
-                  <button className="small-button" type="submit">
-                    Use weight
-                  </button>
-                </div>
-                {weightError && (
-                  <p className="error" role="alert">
-                    {weightError}
-                  </p>
-                )}
-                {produce.grams && (
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setWeightOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                )}
-              </form>
-            )}
-          </section>
-          <div className="little-note">
-            <span aria-hidden="true">♡</span>
-            <p>
-              A playful way to picture the journey.
-              <br />
-              Every baby grows at their own pace.
-            </p>
-          </div>
-        </aside>
-        <section className="comparison" aria-label="Weekly produce comparison">
-          <div className="comparison-top">
-            <span className="week-badge">
-              {isCurrent ? "YOUR CURRENT WEEK" : "EXPLORING"}{" "}
-              <strong>{week}</strong>
-            </span>
-            <span className="produce-badge">
-              {produce.emoji} {produce.name}
-            </span>
-          </div>
-          <div className="comparison-title">
-            <p>
-              {!grams
-                ? "Little beginnings"
-                : !produce.grams
-                  ? "One more little detail"
-                  : "Your little one weighs about"}
-            </p>
-            <h2>
-              {quantity ? (
-                <>
-                  <span className="quantity">{quantity.label}</span>{" "}
-                  <em>
-                    {quantity.count === 1 ? produce.name : produce.plural}
-                  </em>
-                </>
-              ) : !grams ? (
-                <>
-                  So much <em>possibility.</em>
-                </>
-              ) : (
-                <>
-                  How much is <em>one?</em>
-                </>
-              )}
-            </h2>
-            {!grams && (
-              <p className="early-message">
-                Weight comparisons begin at week 8. There’s plenty to look
-                forward to.
-              </p>
-            )}
-            {grams && !produce.grams && (
-              <p className="early-message">
-                Add the weight of one {produce.name} to see this week’s
-                comparison.
-              </p>
-            )}
-          </div>
-          <div className="art-stage">
-            <span className="art-spark spark-one" aria-hidden="true">
-              ✧
-            </span>
-            <span className="art-spark spark-two" aria-hidden="true">
-              ✦
-            </span>
-            <ProduceScene produce={produce} grams={grams} />
-          </div>
+          )}
+        </section>
+        <section
+          className="illustration-card"
+          aria-label="Produce illustration"
+        >
+          <ProduceScene produce={produce} grams={grams} />
           {artMessage && (
             <div className="art-status" aria-live="polite">
-              {artLoading && <span className="spinner" />}
               {artMessage}
               {!artLoading && !produce.imageUrl && (
                 <button
                   className="text-button"
                   onClick={() => void makeArt(produce)}
                 >
-                  Retry illustration
+                  Retry image
                 </button>
               )}
             </div>
           )}
-          <div className="comparison-stats">
-            <div>
-              <span>WEEK {week}</span>
-              <strong>
-                {grams
-                  ? `${new Intl.NumberFormat("en-US").format(grams)} g`
-                  : "Just beginning"}
-              </strong>
-              <small>approximate baby weight</small>
-            </div>
-            <span className="stat-divider" />
-            <div>
-              <span>YOUR COMPARISON</span>
-              <strong>
-                {produce.grams ? `${produce.grams} g` : "Add a weight"}
-              </strong>
-              <small>
-                per {produce.name}
-                {produce.custom ? " · custom" : " · edible portion"}
-              </small>
-            </div>
-          </div>
-          <div className="week-explorer">
-            <div className="explorer-heading">
-              <label htmlFor="week">A little different, every week</label>
+        </section>
+        <section className="soft-card caption-card" aria-live="polite">
+          <h2>
+            {quantity ? (
+              <>
+                At {week} {week === 1 ? "week" : "weeks"}, your baby weighs
+                about {quantity.label.toLowerCase()}{" "}
+                {quantity.count === 1 ? produce.name : produce.plural}.
+              </>
+            ) : !grams ? (
+              "Weight comparisons begin at week 8."
+            ) : (
+              `Enter the weight of one ${produce.name} to see the comparison.`
+            )}
+          </h2>
+          {quantity && (
+            <p className="small">
+              About {new Intl.NumberFormat("en-US").format(grams!)} g ·{" "}
+              {produce.grams} g per {produce.name}
+              {produce.custom ? " · custom weight" : ""}
+            </p>
+          )}
+          {status?.past && <p className="notice">Your due date has passed.</p>}
+          {status?.before && (
+            <p className="notice">
+              This due date is before the supported pregnancy window.
+            </p>
+          )}
+        </section>
+        <section className="soft-card week-explorer">
+          <div className="control-heading">
+            <label htmlFor="week">View week {week}</label>
+            {!isCurrent && (
               <button
-                type="button"
                 className="text-button"
-                disabled={!status || isCurrent}
+                type="button"
                 onClick={() => setPreviewWeek(null)}
               >
-                Back to my week
+                Current week
               </button>
-            </div>
-            <input
-              id="week"
-              type="range"
-              min="1"
-              max="42"
-              value={week}
-              aria-label="Explore pregnancy week"
-              aria-valuetext={`Week ${week}`}
-              onChange={(e) => setPreviewWeek(Number(e.target.value))}
-              style={
-                {
-                  "--progress": `${((week - 1) / 41) * 100}%`,
-                } as React.CSSProperties
-              }
-            />
-            <div className="range-labels">
-              <span>Week 1</span>
-              <span>Week {week}</span>
-              <span>Week 42</span>
-            </div>
+            )}
+          </div>
+          <input
+            id="week"
+            type="range"
+            min="1"
+            max="42"
+            value={week}
+            aria-label="View pregnancy week"
+            aria-valuetext={`Week ${week}`}
+            onChange={(e) => setPreviewWeek(Number(e.target.value))}
+          />
+          <div className="range-labels">
+            <span>1</span>
+            <span>42</span>
           </div>
         </section>
-      </div>
-      <section className="method-card">
-        <button
-          className="method-toggle"
-          onClick={() => setMethodOpen(!methodOpen)}
-          aria-expanded={methodOpen}
-          aria-controls="method-content"
-        >
-          <span>
-            <span aria-hidden="true">⌘</span> A little context for your
-            comparison
-          </span>
-          <span aria-hidden="true">{methodOpen ? "−" : "+"}</span>
-        </button>
-        {methodOpen && (
-          <div id="method-content" className="method-content">
-            <p>
-              We divide an approximate baby weight by the weight of one produce
-              item, then round the result. This compares{" "}
-              <strong>weight, rather than length or volume</strong>. Partial
-              illustrations show fractions; labeled groups keep larger
-              quantities readable.
-            </p>
-            <p>
-              <strong>Selected portion:</strong> {produce.portion}
-              {produce.grams ? ` (${produce.grams} g).` : "."}{" "}
-              {produce.sourceUrl && (
-                <a href={produce.sourceUrl} target="_blank" rel="noreferrer">
-                  View {produce.sourceLabel}
-                </a>
-              )}{" "}
-              {!produce.custom &&
-                "USDA portions describe edible material; peels, pits, or cores may be excluded. The illustration shows the recognizable item."}
-            </p>
-            <p>
-              <a href={WEIGHT_SOURCE} target="_blank" rel="noreferrer">
-                Weekly weights: UNSW Embryology
-              </a>
-              . Weeks 1–7 have no weight comparison. Weeks are completed
-              gestational weeks; the due date is week 40. Dates beyond the
-              supported range display week 1 or 42.
-            </p>
-            <p>
-              This is a playful approximation, not a measurement of your baby or
-              medical advice. Illustrations are stylized; custom pictures are
-              generated with AI and may be imperfect.
-            </p>
-            <div className="method-actions">
-              <button
-                className="text-button"
-                onClick={() => {
-                  setWeightOpen(true);
-                  setWeightDraft(produce.grams?.toString() ?? "");
-                  document.getElementById("produce-query")?.focus();
-                }}
-              >
-                Use my own produce weight
-              </button>
-              <button className="text-button" onClick={reset}>
-                Clear saved preferences
-              </button>
-            </div>
+        <section className="soft-card settings">
+          <p className="small">
+            Comparisons use approximate fetal weight. This is not medical
+            advice.
+          </p>
+          <div className="button-row">
+            <button
+              type="button"
+              onClick={() => {
+                setDateDraft(dueDate);
+                setDateError("");
+                setDateEditing(true);
+              }}
+            >
+              Change due date
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => setMethodOpen(!methodOpen)}
+              aria-expanded={methodOpen}
+              aria-controls="comparison-details"
+            >
+              About comparisons
+            </button>
           </div>
+          {methodOpen && (
+            <div id="comparison-details" className="method-content">
+              <p>
+                Each full picture shows one item. A partial picture shows the
+                remaining fraction. Larger quantities scroll so every item is
+                shown.
+              </p>
+              <p>
+                We divide the estimated baby weight by one produce item’s
+                weight, then round the count. This compares weight, not length
+                or volume.
+              </p>
+              <p>
+                <strong>Selected portion:</strong> {produce.portion}
+                {produce.grams ? ` (${produce.grams} g).` : "."}{" "}
+                {produce.sourceUrl && (
+                  <a href={produce.sourceUrl} target="_blank" rel="noreferrer">
+                    {produce.sourceLabel}
+                  </a>
+                )}
+              </p>
+              {!produce.custom && (
+                <p>
+                  USDA weights describe edible material and may exclude peels,
+                  pits, or cores.
+                </p>
+              )}
+              <p>
+                <a href={WEIGHT_SOURCE} target="_blank" rel="noreferrer">
+                  Weekly weights: UNSW Embryology
+                </a>
+                . Weeks 1–7 have no weight estimate. Dates outside the range
+                display week 1 or 42.
+              </p>
+              <p>
+                Custom artwork is generated with AI and may be imperfect. Your
+                due date and custom weights stay on this device.
+              </p>
+              <div className="button-row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWeightOpen(true);
+                    setProduceEditing(true);
+                    setWeightDraft(produce.grams?.toString() ?? "");
+                  }}
+                >
+                  Set custom weight
+                </button>
+                <button className="text-button" type="button" onClick={reset}>
+                  Clear saved data
+                </button>
+              </div>
+              <a
+                className="source-link"
+                href="https://github.com/openstrawberryclaw/little-produce"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Source code
+              </a>
+            </div>
+          )}
+        </section>
+        {storageWarning && (
+          <p className="notice">
+            Your browser couldn’t save these preferences. They will remain
+            available until you close this page.
+          </p>
         )}
-      </section>
-      {storageWarning && (
-        <p className="notice">
-          Your browser couldn’t save these preferences. They will stay available
-          until you close this page.
-        </p>
-      )}
-      <footer>
-        <span className="footer-brand">
-          <Sprout /> Little things. Big love.
-        </span>
-        <span>Open source. Made with care.</span>
-      </footer>
+      </div>
     </main>
   );
 }

@@ -275,7 +275,7 @@ async function resolve(query: string, env: Env): Promise<ResolveResult> {
   if (ambiguous[normalized])
     return {
       status: "clarify",
-      message: "Which one did you have in mind?",
+      message: "Choose a specific type.",
       options: ambiguous[normalized],
     };
   const seed = findProduce(query);
@@ -333,7 +333,7 @@ async function resolve(query: string, env: Env): Promise<ResolveResult> {
     if (options.length >= 2)
       return {
         status: "clarify",
-        message: "Which one did you have in mind?",
+        message: "Choose a specific type.",
         options,
       };
   }
@@ -532,7 +532,7 @@ const worker = {
         );
       if (!(await rateLimit(request, env)))
         return json(
-          { message: "A few too many requests. Please try again in a minute." },
+          { message: "Request limit reached. Try again in a minute." },
           429,
         );
       ctx.waitUntil(
@@ -566,8 +566,7 @@ const worker = {
       return json(
         {
           status: "error",
-          message:
-            "The produce service is taking a break. Try again shortly; saved comparisons still work.",
+          message: "The produce service is unavailable. Try again shortly.",
         },
         503,
       );

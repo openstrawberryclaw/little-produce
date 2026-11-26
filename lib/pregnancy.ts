@@ -72,9 +72,19 @@ export function countForWeight(grams: number, itemGrams: number) {
   };
 }
 export function sceneForCount(count: number) {
-  // Bound the illustration size. Every tile represents an explicitly labeled group.
-  const unit = count > 36 ? 10 ** Math.ceil(Math.log10(count / 36)) : 1;
-  const whole = Math.floor(count / unit);
-  const remainder = Number((count - whole * unit).toFixed(3));
-  return { unit, whole, remainder, fraction: remainder / unit };
+  if (!Number.isFinite(count) || count < 0)
+    throw new Error("Count must be finite and nonnegative.");
+  const whole = Math.floor(count);
+  const fraction = count - whole;
+  const items = whole + (fraction > 0 ? 1 : 0);
+  const columns = Math.max(1, Math.min(16, Math.ceil(Math.sqrt(items))));
+  // Every repeated cell is one item. More items add rows, never multipliers.
+  return {
+    whole,
+    fraction,
+    columns,
+    fullRows: Math.floor(whole / columns),
+    lastRowItems: whole % columns,
+    rows: Math.max(1, Math.ceil(items / columns)),
+  };
 }

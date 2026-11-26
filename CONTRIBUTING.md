@@ -10,7 +10,7 @@ Seed entries improve offline support and avoid repeat calls for popular choices.
 2. Add `data/seed-produce.json` fields: ID, singular/plural names, exact aliases, grams, portion, source URL/label, emoji, color and illustration kind.
 3. Record the derivation and date in `data/SOURCES.md`. Do not guess values.
 4. Improve the original SVG when needed. Contributed artwork requires provenance and compatible licensing.
-5. Run checks. Review a tiny fraction, a normal quantity, and a late-week grouped quantity on desktop and mobile.
+5. Run checks. Review a tiny fraction, a normal quantity, and a late-week quantity with every item shown on desktop and mobile.
 
 ## Resolver changes
 

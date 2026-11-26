@@ -1,16 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Little Produce — a little bigger, every week",
+  title: "Little Produce",
   description:
-    "A playful pregnancy companion. Pick any fruit or vegetable and watch your little one grow, one delicious comparison at a time.",
+    "Weekly pregnancy weight comparisons using your choice of fruit or vegetable.",
   applicationName: "Little Produce",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Little Produce",
+    statusBarStyle: "default",
+  },
   icons: { icon: "/icon.svg" },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#faf9f3",
+  themeColor: "#fff8ef",
 };
 export default function RootLayout({
   children,

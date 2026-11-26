@@ -22,10 +22,36 @@ function GeneratedArt({ produce }: { produce: Produce }) {
   );
 }
 
-export function ProduceArt({ produce }: { produce: Produce }) {
+function SvgGeneratedArt({ produce }: { produce: Produce }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <text x="95" y="125" textAnchor="middle" fontSize="110">
+      {produce.emoji}
+    </text>
+  ) : (
+    <image
+      href={produce.imageUrl}
+      width="190"
+      height="190"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function ProduceArt({
+  produce,
+  inSvg = false,
+}: {
+  produce: Produce;
+  inSvg?: boolean;
+}) {
   if (produce.imageUrl) {
     // Each asset depicts one item; quantities are composed by the scene, never generated.
-    return <GeneratedArt key={produce.imageUrl} produce={produce} />;
+    return inSvg ? (
+      <SvgGeneratedArt key={produce.imageUrl} produce={produce} />
+    ) : (
+      <GeneratedArt key={produce.imageUrl} produce={produce} />
+    );
   }
   const c = produce.color;
   const leaf = (
@@ -229,6 +255,13 @@ export function ProduceArt({ produce }: { produce: Produce }) {
         {leaf}
       </>
     );
+  const drawing = (
+    <>
+      <ellipse cx="94" cy="170" rx="47" ry="7" fill="#526b3e" opacity=".08" />
+      {shape}
+    </>
+  );
+  if (inSvg) return drawing;
   return (
     <svg
       className="produce-art"
@@ -236,8 +269,7 @@ export function ProduceArt({ produce }: { produce: Produce }) {
       fill="none"
       aria-hidden="true"
     >
-      <ellipse cx="94" cy="170" rx="47" ry="7" fill="#526b3e" opacity=".08" />
-      {shape}
+      {drawing}
     </svg>
   );
 }

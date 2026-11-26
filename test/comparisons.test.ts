@@ -44,18 +44,31 @@ describe("weekly comparisons", () => {
     expect(() => countForWeight(300, 0)).toThrow();
     expect(() => countForWeight(300, Infinity)).toThrow();
   });
-  it("keeps every scene aligned to the caption, and bounds rendered tiles", () => {
+  it("shows every individual item across all produce and weeks", () => {
     for (const p of catalog)
       for (let week = 8; week <= 42; week++) {
-        const { count } = countForWeight(weightAtWeek(week)!, p.grams!);
-        const scene = sceneForCount(count);
-        expect(scene.whole * scene.unit + scene.remainder).toBeCloseTo(
-          count,
-          7,
+        const { count, raw } = countForWeight(weightAtWeek(week)!, p.grams!);
+        const scene = sceneForCount(count || raw);
+        expect(scene.fullRows * scene.columns + scene.lastRowItems).toBe(
+          Math.floor(count || raw),
         );
-        expect(scene.whole + (scene.fraction ? 1 : 0)).toBeLessThanOrEqual(37);
+        expect(scene.whole + scene.fraction).toBeCloseTo(count || raw, 7);
       }
-    expect(sceneForCount(1000000).whole).toBeLessThanOrEqual(36);
+  });
+  it.each([37, 205, 2710, 368500])(
+    "renders %i actual items without a multiplier",
+    (count) => {
+      const scene = sceneForCount(count);
+      expect(scene.whole).toBe(count);
+      expect(scene.fullRows * scene.columns + scene.lastRowItems).toBe(count);
+      expect(scene).not.toHaveProperty("unit");
+    },
+  );
+  it("keeps fractional and invalid counts explicit", () => {
+    expect(sceneForCount(1.6).whole).toBe(1);
+    expect(sceneForCount(1.6).fraction).toBeCloseTo(0.6);
+    expect(() => sceneForCount(Infinity)).toThrow();
+    expect(() => sceneForCount(-1)).toThrow();
   });
 });
 describe("catalog and queries", () => {
