@@ -12,4 +12,4 @@ See [data/SOURCES.md](data/SOURCES.md) for the fetal-volume model, primary study
 
 ## Runtime images
 
-Four individual photographic views for custom produce use [Cloudflare Workers AI / FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Generated images can be imperfect; individual quantities and labels are controlled by application code.
+Four individual photographic views for custom produce use [Cloudflare Workers AI / FLUX.2 klein 9B](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-9b/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Generated images can be imperfect; individual quantities and labels are controlled by application code.

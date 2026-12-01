@@ -1,6 +1,11 @@
 import { findProduce, normalizeQuery, validQuery } from "../lib/catalog";
 import { withVolume } from "../lib/volume";
-import { PHOTO_VERSION, PHOTO_VIEWS, photoUrl } from "../lib/photos";
+import {
+  PHOTO_VERSION,
+  PHOTO_VIEWS,
+  photoUrl,
+  photoBackdrop,
+} from "../lib/photos";
 import type { ArtKind, Produce, ResolveResult } from "../lib/types";
 
 export interface Env {
@@ -298,7 +303,7 @@ async function generateArt(id: string, env: Env) {
   await storeProduce(produce, id, env);
   // The compare-and-set lock prevents concurrent requests from generating duplicate images.
   const locked = await env.DB.prepare(
-    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?) OR (art_status = 'ready' AND COALESCE(json_extract(record, '$.artVersion'), 0) < 2)) RETURNING id",
+    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?) OR (art_status = 'ready' AND COALESCE(json_extract(record, '$.artVersion'), 0) < 3)) RETURNING id",
   )
     .bind(seconds(), id, seconds() - 60, seconds() - 180)
     .first();
@@ -335,10 +340,20 @@ async function generateArt(id: string, env: Env) {
     ];
     const images = await Promise.all(
       poses.map(async (pose) => {
+        const form = new FormData();
+        form.append(
+          "prompt",
+          `A lifelike studio photograph of ONE single whole ${produce.name}, ${pose}. The entire intact outer skin encloses the complete fruit or vegetable, as freshly picked. Only its exterior is visible. The solitary item floats centered in front of an absolutely flat solid ${photoBackdrop(produce.color)} chroma-key backdrop that fills every background pixel edge to edge. Its silhouette is surrounded by the backdrop on all sides with wide empty margins. It fills 72 percent of the square frame. Soft neutral light from upper left, detailed natural skin texture and small imperfections, sharp focus, true natural color. Camera 35 degrees above the item. The scene contains only this one intact specimen and the uniform saturated backdrop. No table or ground surface, cast shadow, container, labels or text.`,
+        );
+        form.append("width", "768");
+        form.append("height", "768");
+        const serialized = new Response(form);
         const result = object(
-          await env.AI!.run("@cf/black-forest-labs/flux-1-schnell", {
-            prompt: `Professional macro food product photograph of exactly ONE whole ${produce.name}, ${pose}. Intact exterior only, uncut, unpeeled, no slices or exposed flesh. Single item centered, fully visible, filling 72 percent of the image with empty margins. Camera at 35 degrees above table level, soft window light from upper left, lifelike skin texture, tiny natural imperfections, true color, sharp focus. Pure white background with no floor, container, props, text, border, watermark, people or other fruit. A photograph, not illustration, painting, vector, drawing, cartoon or clip art.`,
-            steps: 4,
+          await env.AI!.run("@cf/black-forest-labs/flux-2-klein-9b", {
+            multipart: {
+              body: serialized.body,
+              contentType: serialized.headers.get("content-type"),
+            },
           }),
         );
         if (
@@ -352,10 +367,10 @@ async function generateArt(id: string, env: Env) {
     );
     await Promise.all(
       images.map((bytes, view) =>
-        env.ART.put(`v2:${id}:${view}`, bytes, {
+        env.ART.put(`v3:${id}:${view}`, bytes, {
           metadata: {
             contentType: "image/jpeg",
-            provider: "Workers AI / FLUX.1 schnell",
+            provider: "Workers AI / FLUX.2 klein 9B",
             generatedAt: new Date().toISOString(),
             name: produce.name,
             style: "photographic",
@@ -365,7 +380,7 @@ async function generateArt(id: string, env: Env) {
       ),
     );
     await env.DB.prepare(
-      "UPDATE produce SET art_status = 'ready', art_updated = ?, record = json_set(record, '$.artVersion', 2, '$.artVariants', 4) WHERE id = ?",
+      "UPDATE produce SET art_status = 'ready', art_updated = ?, record = json_set(record, '$.artVersion', 3, '$.artVariants', 4) WHERE id = ?",
     )
       .bind(seconds(), id)
       .run();
@@ -410,10 +425,9 @@ const worker = {
         const view = Number(url.searchParams.get("view") || "0");
         if (!Number.isInteger(view) || view < 0 || view >= PHOTO_VIEWS)
           return json({ message: "Unknown image view." }, 400);
-        const key =
-          url.searchParams.get("v") === "2"
-            ? `v2:${artMatch[1]}:${view}`
-            : `v1:${artMatch[1]}`;
+        const key = ["2", "3"].includes(url.searchParams.get("v") || "")
+          ? `v${url.searchParams.get("v")}:${artMatch[1]}:${view}`
+          : `v1:${artMatch[1]}`;
         const image = await env.ART.get(key, "arrayBuffer");
         return image
           ? new Response(image, {

@@ -83,12 +83,12 @@ describe("photographic cache and quota", () => {
     const get = vi.fn().mockResolvedValue(new ArrayBuffer(3));
     for (let view = 0; view < 4; view++) {
       const response = await worker.fetch(
-        new Request(`https://produce.test/api/art/quince?v=2&view=${view}`),
+        new Request(`https://produce.test/api/art/quince?v=3&view=${view}`),
         { ART: { get } } as unknown as Env,
         context,
       );
       expect(response.status).toBe(200);
-      expect(get).toHaveBeenLastCalledWith(`v2:quince:${view}`, "arrayBuffer");
+      expect(get).toHaveBeenLastCalledWith(`v3:quince:${view}`, "arrayBuffer");
     }
     await worker.fetch(
       new Request("https://produce.test/api/art/quince"),
@@ -99,7 +99,7 @@ describe("photographic cache and quota", () => {
     get.mockClear();
     for (const view of ["4", "-1", "0.5", "NaN"]) {
       const response = await worker.fetch(
-        new Request(`https://produce.test/api/art/quince?v=2&view=${view}`),
+        new Request(`https://produce.test/api/art/quince?v=3&view=${view}`),
         { ART: { get } } as unknown as Env,
         context,
       );

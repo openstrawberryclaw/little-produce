@@ -52,9 +52,9 @@ describe("photographic preference migration", () => {
               name: "quince",
               plural: "quinces",
               dimensionsCm: [8, 7, 6],
-              imageUrl: current ? "/api/art/quince?v=2" : "/api/art/quince",
+              imageUrl: current ? "/api/art/quince?v=3" : "/api/art/quince",
               artStatus: "ready",
-              ...(current ? { artVersion: 2, artVariants: 4 } : {}),
+              ...(current ? { artVersion: 3, artVariants: 4 } : {}),
             },
           }),
       });
@@ -63,7 +63,7 @@ describe("photographic preference migration", () => {
       expect(saved.produce.id).toBe("quince");
       expect(saved.produce.dimensionsCm).toEqual([8, 7, 6]);
       expect(saved.produce.imageUrl).toBe(
-        current ? "/api/art/quince?v=2" : undefined,
+        current ? "/api/art/quince?v=3" : undefined,
       );
       expect(saved.produce.artStatus).toBe(current ? "ready" : "missing");
     },

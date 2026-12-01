@@ -1,10 +1,15 @@
-// Remove only white background connected to the image edges. Enclosed white
-// flesh/highlights stay opaque, unlike a global white-to-alpha color filter.
+// Remove only the flat studio backdrop connected to the image edges.
+// Sampling the corners handles generated color variation without erasing fruit details.
 export function clearEdgeBackground(
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
 ) {
+  const corners = [0, width - 1, (height - 1) * width, width * height - 1];
+  const background = [0, 1, 2].map(
+    (channel) =>
+      corners.reduce((sum, index) => sum + pixels[index * 4 + channel], 0) / 4,
+  );
   const visited = new Uint8Array(width * height);
   const queue = new Uint32Array(width * height);
   let head = 0,
@@ -18,10 +23,10 @@ export function clearEdgeBackground(
       b = pixels[p + 2];
     if (
       pixels[p + 3] === 0 ||
-      (r > 232 &&
-        g > 232 &&
-        b > 225 &&
-        Math.max(r, g, b) - Math.min(r, g, b) < 28)
+      (r - background[0]) ** 2 +
+        (g - background[1]) ** 2 +
+        (b - background[2]) ** 2 <
+        100 ** 2
     )
       queue[tail++] = index;
   };

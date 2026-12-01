@@ -62,7 +62,7 @@ This is an independent project and deployment from Strawberry Baby Size.
    npm run deploy
    ```
 
-Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-instruct-fast` for names and `@cf/black-forest-labs/flux-1-schnell` for pictures. No browser-visible API keys are used. Cloudflare AI availability, account limits, and billing apply.
+Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-instruct-fast` for names and `@cf/black-forest-labs/flux-2-klein-9b` for pictures. No browser-visible API keys are used. Cloudflare AI availability, account limits, and billing apply.
 
 ### Limits and caching
 
@@ -70,7 +70,7 @@ Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-
 
 There are 15 mutations allowed per IP per minute. Quota keys store a hash salted by the minute, not the raw IP, and expire. Cross-site mutations and oversized/invalid inputs are rejected. The global limits apply even when visitors change IPs.
 
-Normalized produce records and aliases live in D1. Generated image bytes live in Workers KV and are reused for every week. Photo cache version 2 keeps four views per item; legacy illustrations upgrade automatically when selected. Concurrent generation requests use a database lock; other visitors poll the record. Failed jobs can retry after one minute, stale locks after three minutes. KV propagation can briefly delay a new image at another location; the UI has a fallback. No background queue or automatic generation retry can incur unbounded usage.
+Normalized produce records and aliases live in D1. Generated image bytes live in Workers KV and are reused for every week. Photo cache version 3 keeps four views per item; legacy illustrations upgrade automatically when selected. Concurrent generation requests use a database lock; other visitors poll the record. Failed jobs can retry after one minute, stale locks after three minutes. KV propagation can briefly delay a new image at another location; the UI has a fallback. No background queue or automatic generation retry can incur unbounded usage.
 
 ## Privacy
 
