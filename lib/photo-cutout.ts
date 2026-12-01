@@ -10,6 +10,11 @@ export function clearEdgeBackground(
     (channel) =>
       corners.reduce((sum, index) => sum + pixels[index * 4 + channel], 0) / 4,
   );
+  const backgroundMin = Math.min(...background),
+    backgroundRange = Math.max(...background) - backgroundMin;
+  const backgroundChroma = background.map(
+    (c) => (c - backgroundMin) / (backgroundRange || 1),
+  );
   const visited = new Uint8Array(width * height);
   const queue = new Uint32Array(width * height);
   let head = 0,
@@ -21,8 +26,21 @@ export function clearEdgeBackground(
       r = pixels[p],
       g = pixels[p + 1],
       b = pixels[p + 2];
+    const rgb = [r, g, b],
+      min = Math.min(...rgb),
+      range = Math.max(...rgb) - min;
+    // Chroma matching also clears darker backdrop shadows and edge spill.
+    const sameChroma =
+      backgroundRange > 100 &&
+      range > 40 &&
+      rgb.reduce(
+        (sum, c, channel) =>
+          sum + ((c - min) / range - backgroundChroma[channel]) ** 2,
+        0,
+      ) < 0.08;
     if (
       pixels[p + 3] === 0 ||
+      sameChroma ||
       (r - background[0]) ** 2 +
         (g - background[1]) ** 2 +
         (b - background[2]) ** 2 <

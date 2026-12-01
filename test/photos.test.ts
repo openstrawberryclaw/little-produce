@@ -9,7 +9,9 @@ describe("photographic assets", () => {
     for (let y = 1; y < 4; y++)
       for (let x = 1; x < 4; x++)
         pixels.set([245, 245, 235, 255], (y * 5 + x) * 4);
+    pixels.set([0, 0, 85, 255], 2 * 4);
     clearEdgeBackground(pixels, 5, 5);
+    expect(pixels[2 * 4 + 3]).toBe(0);
     expect(pixels[3]).toBe(0);
     expect(pixels[(2 * 5 + 2) * 4 + 3]).toBe(255);
     expect(photoBackdrop("#1111ee")).toContain("magenta");
