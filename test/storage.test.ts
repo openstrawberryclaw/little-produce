@@ -38,10 +38,11 @@ describe("saved volume preferences", () => {
   });
 });
 
-describe("photographic preference migration", () => {
-  it.each([false, true])(
-    "preserves dimensions and date when photos are current: %s",
-    (current) => {
+describe("illustration style migration", () => {
+  it.each([1, 3, 4])(
+    "preserves dimensions and date when migrating art version %s",
+    (version) => {
+      const current = version === 4;
       vi.stubGlobal("localStorage", {
         getItem: () =>
           JSON.stringify({
@@ -52,9 +53,13 @@ describe("photographic preference migration", () => {
               name: "quince",
               plural: "quinces",
               dimensionsCm: [8, 7, 6],
-              imageUrl: current ? "/api/art/quince?v=3" : "/api/art/quince",
+              imageUrl:
+                version === 1
+                  ? "/api/art/quince"
+                  : `/api/art/quince?v=${version}`,
               artStatus: "ready",
-              ...(current ? { artVersion: 3, artVariants: 4 } : {}),
+              artVersion: version,
+              artVariants: 4,
             },
           }),
       });
@@ -63,7 +68,7 @@ describe("photographic preference migration", () => {
       expect(saved.produce.id).toBe("quince");
       expect(saved.produce.dimensionsCm).toEqual([8, 7, 6]);
       expect(saved.produce.imageUrl).toBe(
-        current ? "/api/art/quince?v=3" : undefined,
+        current ? "/api/art/quince?v=4" : undefined,
       );
       expect(saved.produce.artStatus).toBe(current ? "ready" : "missing");
     },

@@ -1,5 +1,7 @@
 # Photographic assets
 
+Historical provenance for the earlier photographic style. The current app uses the static cartoon artwork documented in [CARTOON_ASSETS.md](CARTOON_ASSETS.md).
+
 Generated on 2026-11-30 with the built-in image generation tool. The original transparent PNG alpha is preserved. Each cell is one whole item; the app composes and counts the final pile. Assets are included in the project under its MIT license. These are generated photographic images, not photographs of measured specimens.
 
 ## berries

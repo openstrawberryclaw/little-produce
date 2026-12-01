@@ -1,7 +1,7 @@
-import atlases from "@/data/photo-atlases.json";
+import atlases from "@/data/cartoon-atlases.json";
 import type { Produce } from "./types";
 
-export const PHOTO_VERSION = 3;
+export const PHOTO_VERSION = 4;
 export const PHOTO_VIEWS = 4;
 const bundled: Record<string, [keyof typeof atlases, number]> = {
   strawberry: ["berries", 0],
@@ -21,7 +21,7 @@ export function bundledPhoto(id: string) {
   const entry = bundled[id];
   return entry
     ? {
-        src: `/produce-photo/${entry[0]}.png`,
+        src: `/produce-cartoon/${entry[0]}.png`,
         row: entry[1],
         ...atlases[entry[0]],
       }

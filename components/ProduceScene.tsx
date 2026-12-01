@@ -68,9 +68,9 @@ export function ProduceScene({
           <feDropShadow
             dx="1"
             dy="3"
-            stdDeviation="2.6"
+            stdDeviation="2"
             floodColor="#3c291c"
-            floodOpacity=".3"
+            floodOpacity=".18"
           />
         </filter>
       </defs>

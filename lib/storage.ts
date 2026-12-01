@@ -26,7 +26,7 @@ export function loadPreferences(): Preferences | null {
     // Cached user preferences cannot introduce external images or links.
     if (
       data.produce.imageUrl &&
-      !/^\/api\/art\/[a-z0-9-]+(?:\?v=[23])?$/.test(data.produce.imageUrl)
+      !/^\/api\/art\/[a-z0-9-]+(?:\?v=[234])?$/.test(data.produce.imageUrl)
     )
       delete data.produce.imageUrl;
     if (

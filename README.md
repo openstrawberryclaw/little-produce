@@ -14,7 +14,7 @@ Type a fruit or vegetable, set a due date, and see the completed pregnancy week 
 - A fixed, deterministic item count, including a partial final item when needed. No grid, tile pattern, or quantity multipliers.
 - Completed weeks 41 and 42 continue after the due date.
 - No week slider, comparison panel, medical disclaimer, or editable estimates in the interface.
-- Twelve bundled produce choices with four photographic views each, photographed-style bowls/baskets/trays, and automatically generated views for free-text choices.
+- Twelve bundled produce choices with four soft cartoon views each, matching illustrated bowls/baskets/trays, and automatically generated views for free-text choices.
 
 The model and its approximations are documented in [data/SOURCES.md](data/SOURCES.md). Fruit sizes vary. The comparison uses the volume of the fruit itself, excluding air between pieces in the pile. Perspective and occlusion mean some pieces sit behind others; the renderer still places the exact displayed quantity.
 
@@ -66,11 +66,11 @@ Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-
 
 ### Limits and caching
 
-`DAILY_IMAGES` defaults to 12 image calls (three sets of four views) and `DAILY_RESOLUTIONS` to 50 per UTC day across all visitors. Each new photographic set reserves all four calls atomically before generation. Failed attempts count. Set either to `0` to disable that operation. These are operation limits, not a guaranteed currency spending cap; configure provider budgets or billing alerts separately.
+`DAILY_IMAGES` defaults to 12 image calls (three sets of four views) and `DAILY_RESOLUTIONS` to 50 per UTC day across all visitors. Each new illustration set reserves all four calls atomically before generation. Failed attempts count. Set either to `0` to disable that operation. These are operation limits, not a guaranteed currency spending cap; configure provider budgets or billing alerts separately.
 
 There are 15 mutations allowed per IP per minute. Quota keys store a hash salted by the minute, not the raw IP, and expire. Cross-site mutations and oversized/invalid inputs are rejected. The global limits apply even when visitors change IPs.
 
-Normalized produce records and aliases live in D1. Generated image bytes live in Workers KV and are reused for every week. Photo cache version 3 keeps four views per item; legacy illustrations upgrade automatically when selected. Concurrent generation requests use a database lock; other visitors poll the record. Failed jobs can retry after one minute, stale locks after three minutes. KV propagation can briefly delay a new image at another location; the UI has a fallback. No background queue or automatic generation retry can incur unbounded usage.
+Normalized produce records and aliases live in D1. Generated image bytes live in Workers KV and are reused for every week. Art cache version 4 keeps four views per item; earlier photographic styles upgrade automatically when selected. Concurrent generation requests use a database lock; other visitors poll the record. Failed jobs can retry after one minute, stale locks after three minutes. KV propagation can briefly delay a new image at another location; the UI has a fallback. No background queue or automatic generation retry can incur unbounded usage.
 
 ## Privacy
 
@@ -80,15 +80,15 @@ There are no accounts, analytics scripts, external fonts, or user databases. Wor
 
 ## Architecture
 
-- `app/`, `components/`: Next.js/React static frontend and counted photographic compositing.
+- `app/`, `components/`: Next.js/React static frontend and counted illustrated piles.
 - `lib/pregnancy.ts`: calendar arithmetic, the weekly volume model and quantity formatting.
 - `lib/volume.ts`, `lib/pile.ts`: automatic produce estimates and deterministic pile geometry.
 - `data/seed-produce.json`: initial produce identities and legacy weight provenance, not an allowlist; active dimensions are in `lib/volume.ts`.
-- `worker/index.ts`: resolution, dimension estimation, AI photography, caching and quotas.
+- `worker/index.ts`: resolution, dimension estimation, AI illustration, caching and quotas.
 - `migrations/`: D1 schema.
 - `wrangler.offline.jsonc`: isolated local development without AI bindings.
 
-Photographic asset paths and generation prompts are in [docs/PHOTO_ASSETS.md](docs/PHOTO_ASSETS.md).
+Cartoon asset paths and generation prompts are in [docs/CARTOON_ASSETS.md](docs/CARTOON_ASSETS.md). The illustrations are static; there is no motion animation.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [ATTRIBUTION.md](ATTRIBUTION.md).
 

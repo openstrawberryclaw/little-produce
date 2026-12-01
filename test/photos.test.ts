@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clearEdgeBackground } from "../lib/photo-cutout";
 import { bundledPhoto, photoBackdrop } from "../lib/photos";
 import { catalog } from "../lib/catalog";
-describe("photographic assets", () => {
+describe("illustrated assets", () => {
   it("removes chroma backdrops while keeping pale produce opaque", () => {
     const pixels = new Uint8ClampedArray(5 * 5 * 4);
     for (let i = 0; i < 25; i++) pixels.set([0, 0, 250, 255], i * 4);

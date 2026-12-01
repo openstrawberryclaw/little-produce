@@ -298,12 +298,12 @@ async function generateArt(id: string, env: Env) {
   if (env.OFFLINE === "true" || !env.AI)
     return json({
       status: "unavailable",
-      message: "The offline preview uses bundled photos.",
+      message: "The offline preview uses bundled illustrations.",
     });
   await storeProduce(produce, id, env);
   // The compare-and-set lock prevents concurrent requests from generating duplicate images.
   const locked = await env.DB.prepare(
-    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?) OR (art_status = 'ready' AND COALESCE(json_extract(record, '$.artVersion'), 0) < 3)) RETURNING id",
+    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?) OR (art_status = 'ready' AND COALESCE(json_extract(record, '$.artVersion'), 0) < 4)) RETURNING id",
   )
     .bind(seconds(), id, seconds() - 60, seconds() - 180)
     .first();
@@ -343,7 +343,7 @@ async function generateArt(id: string, env: Env) {
         const form = new FormData();
         form.append(
           "prompt",
-          `A lifelike studio photograph of ONE single whole ${produce.name}, ${pose}. The entire intact outer skin encloses the complete fruit or vegetable, as freshly picked. Only its exterior is visible. The solitary item floats centered in front of an absolutely flat solid ${photoBackdrop(produce.color)} chroma-key backdrop that fills every background pixel edge to edge. Its silhouette is surrounded by the backdrop on all sides with wide empty margins. It fills 72 percent of the square frame. Soft neutral light from upper left, detailed natural skin texture and small imperfections, sharp focus, true natural color. Camera 35 degrees above the item. The scene contains only this one intact specimen and the uniform saturated backdrop. No table or ground surface, cast shadow, container, labels or text.`,
+          `A cute picture-book CARTOON illustration of ONE single whole ${produce.name}, ${pose}. The entire intact outer skin encloses the complete fruit or vegetable, as freshly picked. Only its exterior is visible. The solitary item floats centered in front of an absolutely flat solid ${photoBackdrop(produce.color)} chroma-key backdrop that fills every background pixel edge to edge. Its silhouette is surrounded by the backdrop on all sides with wide empty margins. It fills 72 percent of the square frame. Plump rounded shapes, warm cheerful colors, simplified details, clean soft edges, and two or three soft painted shading tones. Gentle shading from upper left keeps the item dimensional. Charming hand-painted illustration, clearly drawn, not photographic, no realistic skin texture, no plastic gloss. Perspective 35 degrees above the item. No faces, eyes, mouths or limbs. The scene contains only this one intact specimen and the uniform saturated backdrop. No table or ground surface, cast shadow, container, labels or text.`,
         );
         form.append("width", "768");
         form.append("height", "768");
@@ -367,20 +367,20 @@ async function generateArt(id: string, env: Env) {
     );
     await Promise.all(
       images.map((bytes, view) =>
-        env.ART.put(`v3:${id}:${view}`, bytes, {
+        env.ART.put(`v4:${id}:${view}`, bytes, {
           metadata: {
             contentType: "image/jpeg",
             provider: "Workers AI / FLUX.2 klein 9B",
             generatedAt: new Date().toISOString(),
             name: produce.name,
-            style: "photographic",
+            style: "soft-cartoon",
             view,
           },
         }),
       ),
     );
     await env.DB.prepare(
-      "UPDATE produce SET art_status = 'ready', art_updated = ?, record = json_set(record, '$.artVersion', 3, '$.artVariants', 4) WHERE id = ?",
+      "UPDATE produce SET art_status = 'ready', art_updated = ?, record = json_set(record, '$.artVersion', 4, '$.artVariants', 4) WHERE id = ?",
     )
       .bind(seconds(), id)
       .run();
@@ -425,7 +425,7 @@ const worker = {
         const view = Number(url.searchParams.get("view") || "0");
         if (!Number.isInteger(view) || view < 0 || view >= PHOTO_VIEWS)
           return json({ message: "Unknown image view." }, 400);
-        const key = ["2", "3"].includes(url.searchParams.get("v") || "")
+        const key = ["2", "3", "4"].includes(url.searchParams.get("v") || "")
           ? `v${url.searchParams.get("v")}:${artMatch[1]}:${view}`
           : `v1:${artMatch[1]}`;
         const image = await env.ART.get(key, "arrayBuffer");

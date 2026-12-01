@@ -64,7 +64,7 @@ describe("natural produce piles", () => {
     expect(html).toContain("17 strawberries piled in a bowl, by volume.");
     expect(html).not.toMatch(/<pattern|scroll|×/);
   });
-  it("uses photographic views and shows a fractional piece", () => {
+  it("uses cartoon views and shows a fractional piece", () => {
     const produce = withVolume({
       ...findProduce("apple")!,
       imageUrl: "/api/art/apple",
@@ -72,7 +72,7 @@ describe("natural produce piles", () => {
     const html = renderToStaticMarkup(
       <ProduceScene produce={produce} volumeMl={produce.volumeMl * 1.6} />,
     );
-    expect(html).toContain('href="/produce-photo/round.png"');
+    expect(html).toContain('href="/produce-cartoon/round.png"');
     expect(html).not.toContain('href="/api/art/apple"');
     expect(html).toContain('clip-path="url(#fraction-');
     expect(html).toContain("1.6 apples piled in a tray, by volume.");

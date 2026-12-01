@@ -1,5 +1,5 @@
 import { useId } from "react";
-import atlases from "@/data/photo-atlases.json";
+import atlases from "@/data/cartoon-atlases.json";
 import type { ReceptacleKind } from "./Receptacle";
 
 export const containerPileOffset = { bowl: -10, basket: 5, tray: 35 };
@@ -16,7 +16,7 @@ function ContainerImage({ kind }: { kind: ReceptacleKind }) {
       overflow="hidden"
     >
       <image
-        href="/produce-photo/containers.png"
+        href="/produce-cartoon/containers.png"
         width={width}
         height={height}
       />
@@ -63,7 +63,7 @@ export function PhotoContainer({
         rx="145"
         ry="9"
         fill="#473522"
-        opacity=".15"
+        opacity=".10"
         filter={`url(#ground-${id})`}
       />
       <ContainerImage kind={kind} />
