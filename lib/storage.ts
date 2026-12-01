@@ -1,3 +1,4 @@
+import { hasPhotos, photoUrl } from "./photos";
 import { withVolume } from "./volume";
 import type { Produce } from "./types";
 const KEY = "little-produce.preferences.v1";
@@ -25,7 +26,7 @@ export function loadPreferences(): Preferences | null {
     // Cached user preferences cannot introduce external images or links.
     if (
       data.produce.imageUrl &&
-      !/^\/api\/art\/[a-z0-9-]+$/.test(data.produce.imageUrl)
+      !/^\/api\/art\/[a-z0-9-]+(?:\?v=2)?$/.test(data.produce.imageUrl)
     )
       delete data.produce.imageUrl;
     if (
@@ -33,6 +34,13 @@ export function loadPreferences(): Preferences | null {
       !/^https:\/\/fdc\.nal\.usda\.gov\//.test(data.produce.sourceUrl)
     )
       data.produce.sourceUrl = null;
+    if (
+      !hasPhotos(data.produce) ||
+      data.produce.imageUrl !== photoUrl(data.produce.id)
+    ) {
+      delete data.produce.imageUrl;
+      data.produce.artStatus = "missing";
+    }
     return { ...data, produce: withVolume(data.produce) };
   } catch {
     return null;

@@ -37,8 +37,16 @@ describe("natural produce piles", () => {
     const pile = layoutPile(17, 22);
     expect(new Set(pile.items.map((p) => p.y)).size).toBe(17);
     expect(new Set(pile.items.map((p) => p.angle)).size).toBe(17);
+    expect(new Set(pile.items.map((p) => p.view))).toEqual(
+      new Set([0, 1, 2, 3]),
+    );
     expect(layoutPile(17, 22)).toEqual(pile);
     expect(() => layoutPile(Infinity, 22)).toThrow();
+  });
+  it("sizes long produce by its length without changing the volume count", () => {
+    const pile = layoutPile(47, 75.4, 16);
+    expect(pile.items).toHaveLength(47);
+    expect((pile.items[0].size * 0.65) / pile.pixelsPerCm).toBeCloseTo(16);
   });
   it("includes only the remaining fraction once", () => {
     const pile = layoutPile(1.6, 200);
@@ -56,7 +64,7 @@ describe("natural produce piles", () => {
     expect(html).toContain("17 strawberries piled in a bowl, by volume.");
     expect(html).not.toMatch(/<pattern|scroll|×/);
   });
-  it("reuses generated artwork and shows a fractional piece", () => {
+  it("uses photographic views and shows a fractional piece", () => {
     const produce = withVolume({
       ...findProduce("apple")!,
       imageUrl: "/api/art/apple",
@@ -64,7 +72,8 @@ describe("natural produce piles", () => {
     const html = renderToStaticMarkup(
       <ProduceScene produce={produce} volumeMl={produce.volumeMl * 1.6} />,
     );
-    expect(html).toContain('href="/api/art/apple"');
+    expect(html).toContain('href="/produce-photo/round.png"');
+    expect(html).not.toContain('href="/api/art/apple"');
     expect(html).toContain('clip-path="url(#fraction-');
     expect(html).toContain("1.6 apples piled in a tray, by volume.");
   });

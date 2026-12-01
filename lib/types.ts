@@ -22,6 +22,8 @@ export type Produce = {
   color: string;
   kind: ArtKind;
   imageUrl?: string;
+  artVersion?: number;
+  artVariants?: number;
   artStatus?: "ready" | "pending" | "failed" | "missing";
   custom?: boolean;
 };

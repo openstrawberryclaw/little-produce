@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import { catalog, findProduce } from "@/lib/catalog";
 import {
   countForVolume,
@@ -9,6 +15,7 @@ import {
   volumeAtWeek,
 } from "@/lib/pregnancy";
 import { loadPreferences, savePreferences } from "@/lib/storage";
+import { hasPhotos, photoUrl, PHOTO_VERSION, PHOTO_VIEWS } from "@/lib/photos";
 import { withVolume } from "@/lib/volume";
 import type { Produce, ResolveResult } from "@/lib/types";
 import { ProduceScene } from "@/components/ProduceScene";
@@ -18,6 +25,8 @@ type ArtResponse = {
   status?: string;
   artStatus?: string;
   imageUrl?: string;
+  artVersion?: number;
+  artVariants?: number;
   message?: string;
 };
 export default function Home() {
@@ -35,6 +44,12 @@ export default function Home() {
   const [artMessage, setArtMessage] = useState("");
   const [artLoading, setArtLoading] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
+  const [photoRevision, setPhotoRevision] = useState(0);
+  const photoError = useCallback(
+    () => setArtMessage("Image couldn’t load."),
+    [],
+  );
+  const autoArtIds = useRef(new Set<string>());
   const requestVersion = useRef(0);
   const artVersion = useRef(0);
   const searchController = useRef<AbortController | null>(null);
@@ -84,7 +99,7 @@ export default function Home() {
     : null;
 
   async function makeArt(p: Produce) {
-    if (p.imageUrl || findProduce(p.id)) return;
+    if (hasPhotos(p)) return;
     const version = ++artVersion.current;
     setArtLoading(true);
     setArtMessage("Generating image…");
@@ -120,12 +135,16 @@ export default function Home() {
       if (
         data.status === "ready" &&
         typeof data.imageUrl === "string" &&
-        data.imageUrl === `/api/art/${p.id}`
+        data.imageUrl === photoUrl(p.id) &&
+        data.artVersion === PHOTO_VERSION &&
+        data.artVariants === PHOTO_VIEWS
       ) {
         applyProduce({
           ...currentProduce.current,
           imageUrl: data.imageUrl,
           artStatus: "ready",
+          artVersion: data.artVersion,
+          artVariants: data.artVariants,
         });
         setArtMessage("");
       } else
@@ -137,6 +156,16 @@ export default function Home() {
       if (version === artVersion.current) setArtLoading(false);
     }
   }
+
+  const ensurePhotos = useEffectEvent((p: Produce) => {
+    void makeArt(p);
+  });
+  useEffect(() => {
+    if (!today || hasPhotos(produce) || autoArtIds.current.has(produce.id))
+      return;
+    autoArtIds.current.add(produce.id);
+    ensurePhotos(produce);
+  }, [produce, today]);
 
   async function choose(value: string) {
     searchController.current?.abort();
@@ -184,10 +213,10 @@ export default function Home() {
         setMessage(data.message);
         setChoices(data.options);
       } else if (data.status === "ready") {
+        autoArtIds.current.delete(data.produce.id);
         applyProduce(withVolume(data.produce));
         setQuery("");
         setProduceEditing(false);
-        void makeArt(data.produce);
       } else
         setMessage(
           data.status === "error"
@@ -360,14 +389,24 @@ export default function Home() {
           className="illustration-card"
           aria-label="Produce illustration"
         >
-          <ProduceScene produce={produce} volumeMl={volumeMl} />
+          <ProduceScene
+            key={`${produce.id}-${photoRevision}`}
+            produce={produce}
+            volumeMl={volumeMl}
+            onPhotoError={photoError}
+          />
           {artMessage && (
             <div className="art-status" aria-live="polite">
               {artMessage}
-              {!artLoading && !produce.imageUrl && (
+              {!artLoading && (
                 <button
                   className="text-button"
-                  onClick={() => void makeArt(produce)}
+                  onClick={() => {
+                    if (hasPhotos(produce)) {
+                      setPhotoRevision((n) => n + 1);
+                      setArtMessage("");
+                    } else void makeArt(produce);
+                  }}
                 >
                   Retry image
                 </button>

@@ -224,7 +224,6 @@ p {
   display: block;
   width: 100%;
   height: auto;
-  mix-blend-mode: multiply;
 }
 .produce-art {
   display: block;
@@ -233,7 +232,6 @@ p {
   object-fit: contain;
 }
 .generated {
-  mix-blend-mode: multiply;
 }
 .generated-fallback {
   display: flex;

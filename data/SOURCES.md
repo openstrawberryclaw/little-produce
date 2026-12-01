@@ -24,4 +24,4 @@ Legacy `grams` and USDA links in seed records are historical provenance only. Th
 
 Count = estimated baby volume / estimated whole-item volume, rounded to a tenth below ten items and a whole item thereafter. Tiny quantities remain explicitly below 0.1. The renderer creates one individual instance per whole item, plus a clipped partial instance when needed. A deterministic contact simulation places and depth-sorts the pieces; natural overlap can hide portions of pieces behind others. Air between items and the container are not included in the summed produce volume.
 
-The approximate scale bar follows the renderer’s equivalent-volume sphere diameter. Actual produce has a different shape and varies in size. Sources checked 2026-11-26.
+The pile contact model uses equivalent-volume spheres; each photographic item is sized using its estimated longest outer dimension. The approximate scale bar follows that same scene scale. Actual produce has a different shape and varies in size. Sources checked 2026-11-26.

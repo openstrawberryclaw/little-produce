@@ -1,0 +1,22 @@
+{
+  "berries": {
+    "width": 1448,
+    "height": 1086
+  },
+  "round": {
+    "width": 1448,
+    "height": 1086
+  },
+  "large": {
+    "width": 1448,
+    "height": 1086
+  },
+  "long": {
+    "width": 1448,
+    "height": 1086
+  },
+  "containers": {
+    "width": 2172,
+    "height": 724
+  }
+}

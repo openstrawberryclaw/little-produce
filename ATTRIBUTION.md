@@ -4,7 +4,7 @@ Little Produce grew out of Ira Rickman's Strawberry Baby Size project. It is a s
 
 ## Code and bundled artwork
 
-Source code and original SVG artwork in `components/ProduceArt.tsx`, `components/Receptacle.tsx`, and `public/icon.svg` are provided under the MIT license. No proprietary strawberry image set, private repository history, or third-party photos are bundled. Fonts and emoji appearance are provided by the visitor's operating system.
+Source code, original SVG artwork, and generated photographic assets in `public/produce-photo/` are provided under the MIT license. The photographic assets were generated with the built-in image generation tool; [prompts and provenance](docs/PHOTO_ASSETS.md) are included. They are generated images, not photographs of measured specimens. No proprietary strawberry image set, private repository history, or third-party stock photos are bundled. Fonts and emoji appearance are provided by the visitor's operating system.
 
 ## Volume model
 
@@ -12,4 +12,4 @@ See [data/SOURCES.md](data/SOURCES.md) for the fetal-volume model, primary study
 
 ## Runtime images
 
-Custom illustrations use [Cloudflare Workers AI / FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Illustrations can be imperfect; individual quantities and labels are controlled by application code.
+Four individual photographic views for custom produce use [Cloudflare Workers AI / FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Generated images can be imperfect; individual quantities and labels are controlled by application code.

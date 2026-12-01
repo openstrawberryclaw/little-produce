@@ -3,7 +3,7 @@ export type PileItem = {
   y: number;
   size: number;
   angle: number;
-  flip: number;
+  view: number;
   fraction: number;
   depth: number;
 };
@@ -17,7 +17,11 @@ function randomGenerator(seed: number) {
 
 // Drop individual spheres into a basin. Contact height and depth ordering create
 // a settled pile; no rows, tiling, quantity caps, or grouped representations.
-export function layoutPile(count: number, itemVolumeMl: number) {
+export function layoutPile(
+  count: number,
+  itemVolumeMl: number,
+  longestDimensionCm?: number,
+) {
   if (
     !Number.isFinite(count) ||
     count < 0 ||
@@ -29,13 +33,20 @@ export function layoutPile(count: number, itemVolumeMl: number) {
   const random = randomGenerator(7419);
   const diameter = Math.cbrt((6 * itemVolumeMl) / Math.PI);
   const radius = diameter / 2;
-  const basin = diameter * Math.max(0.65, Math.cbrt(Math.max(1, total)) * 0.66);
+  const imageDiameter =
+    longestDimensionCm &&
+    Number.isFinite(longestDimensionCm) &&
+    longestDimensionCm > 0
+      ? longestDimensionCm
+      : diameter;
+  const imageRadius = Math.max(radius, imageDiameter / 2);
+  const basin = diameter * Math.max(0.65, Math.cbrt(Math.max(1, total)) * 0.82);
   const settled: {
     x: number;
     z: number;
     h: number;
     angle: number;
-    flip: number;
+    view: number;
     fraction: number;
   }[] = [];
   const cells = new Map<string, number[]>();
@@ -43,7 +54,7 @@ export function layoutPile(count: number, itemVolumeMl: number) {
     `${Math.floor(x / diameter)},${Math.floor(z / diameter)}`;
   for (let index = 0; index < total; index++) {
     let best = { x: 0, z: 0, h: Infinity, score: Infinity };
-    for (let candidate = 0; candidate < 14; candidate++) {
+    for (let candidate = 0; candidate < 32; candidate++) {
       const theta = random() * Math.PI * 2;
       const distance = Math.sqrt(random()) * Math.max(0, basin - radius * 0.5);
       const x = Math.cos(theta) * distance;
@@ -68,8 +79,8 @@ export function layoutPile(count: number, itemVolumeMl: number) {
     }
     settled.push({
       ...best,
-      angle: (random() - 0.5) * 140,
-      flip: random() > 0.5 ? 1 : -1,
+      angle: (random() - 0.5) * 28,
+      view: index % 4,
       fraction: index === total - 1 && count % 1 ? count % 1 : 1,
     });
     const key = cellKey(best.x, best.z);
@@ -80,20 +91,20 @@ export function layoutPile(count: number, itemVolumeMl: number) {
   const highest = settled.reduce((h, item) => Math.max(h, item.h), diameter);
   const pixelsPerCm = Math.min(
     15,
-    150 / (basin + radius),
-    155 / (highest + radius),
+    150 / (basin + imageRadius),
+    155 / (highest + imageRadius),
   );
   const containerScale = Math.min(
     1,
-    Math.max(0.38, ((basin + radius) * pixelsPerCm) / 166),
+    Math.max(0.38, ((basin + imageRadius) * pixelsPerCm) / 166),
   );
   const items: PileItem[] = settled
     .map((item) => ({
       x: 200 + item.x * pixelsPerCm,
       y: 205 + (item.z * 0.48 - item.h * 0.83) * pixelsPerCm,
-      size: (diameter * pixelsPerCm) / 0.65,
+      size: (imageDiameter * pixelsPerCm) / 0.65,
       angle: item.angle,
-      flip: item.flip,
+      view: item.view,
       fraction: item.fraction,
       depth: item.z * 0.83 + item.h * 0.48,
     }))

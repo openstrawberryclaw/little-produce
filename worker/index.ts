@@ -1,5 +1,6 @@
 import { findProduce, normalizeQuery, validQuery } from "../lib/catalog";
 import { withVolume } from "../lib/volume";
+import { PHOTO_VERSION, PHOTO_VIEWS, photoUrl } from "../lib/photos";
 import type { ArtKind, Produce, ResolveResult } from "../lib/types";
 
 export interface Env {
@@ -45,13 +46,14 @@ export async function reserveQuota(
   key: string,
   max: number,
   expires: number,
+  amount = 1,
 ) {
-  if (max <= 0) return false;
+  if (max <= 0 || amount < 1 || amount > max) return false;
   const row = await db
     .prepare(
-      "INSERT INTO quotas (key, count, expires) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1 WHERE count < ? RETURNING count",
+      "INSERT INTO quotas (key, count, expires) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET count = count + excluded.count WHERE count + excluded.count <= ? RETURNING count",
     )
-    .bind(key, expires, max)
+    .bind(key, amount, expires, max)
     .first();
   return !!row;
 }
@@ -71,12 +73,19 @@ async function rateLimit(request: Request, env: Env) {
   return reserveQuota(env.DB, key, 15, seconds() + 120);
 }
 function hydrated(row: Row): Produce {
+  const stored = JSON.parse(row.record);
+  const ready =
+    row.art_status === "ready" &&
+    stored.artVersion === PHOTO_VERSION &&
+    stored.artVariants === PHOTO_VIEWS;
   return withVolume({
-    ...JSON.parse(row.record),
-    artStatus: row.art_status,
-    ...(row.art_status === "ready"
-      ? { imageUrl: `/api/art/${JSON.parse(row.record).id}` }
-      : {}),
+    ...stored,
+    artStatus: ready
+      ? "ready"
+      : row.art_status === "ready"
+        ? "missing"
+        : row.art_status,
+    imageUrl: ready ? photoUrl(stored.id) : undefined,
   });
 }
 async function getProduce(id: string, env: Env): Promise<Produce | null> {
@@ -275,16 +284,21 @@ async function generateArt(id: string, env: Env) {
   const produce = await getProduce(id, env);
   if (!produce) return json({ message: "Choose a produce item first." }, 404);
   if (produce.artStatus === "ready")
-    return json({ status: "ready", imageUrl: `/api/art/${id}` });
+    return json({
+      status: "ready",
+      imageUrl: photoUrl(id),
+      artVersion: PHOTO_VERSION,
+      artVariants: PHOTO_VIEWS,
+    });
   if (env.OFFLINE === "true" || !env.AI)
     return json({
       status: "unavailable",
-      message: "The offline preview uses built-in illustrations.",
+      message: "The offline preview uses bundled photos.",
     });
   await storeProduce(produce, id, env);
   // The compare-and-set lock prevents concurrent requests from generating duplicate images.
   const locked = await env.DB.prepare(
-    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?)) RETURNING id",
+    "UPDATE produce SET art_status = 'pending', art_updated = ? WHERE id = ? AND (art_status = 'missing' OR (art_status = 'failed' AND art_updated < ?) OR (art_status = 'pending' AND art_updated < ?) OR (art_status = 'ready' AND COALESCE(json_extract(record, '$.artVersion'), 0) < 2)) RETURNING id",
   )
     .bind(seconds(), id, seconds() - 60, seconds() - 180)
     .first();
@@ -296,6 +310,7 @@ async function generateArt(id: string, env: Env) {
       `art:${day}`,
       limit(env.DAILY_IMAGES, 12),
       seconds() + 86400,
+      PHOTO_VIEWS,
     ))
   ) {
     await env.DB.prepare(
@@ -306,40 +321,60 @@ async function generateArt(id: string, env: Env) {
     return json(
       {
         status: "unavailable",
-        message:
-          "Today's illustration limit is reached. Your comparison still works; try the illustration tomorrow.",
+        message: "Today's image limit is reached. Try the picture tomorrow.",
       },
       429,
     );
   }
   try {
-    const result = object(
-      await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-        prompt: `A single ${produce.name}, one intact whole uncut item only, exterior view, no cut surface, no cross-section, no slices, centered and fully visible, delicate hand painted gouache botanical illustration, charming French farmers market sketchbook style, rich natural colors, subtle grain texture, simple warm white background #fffdf8, no text, no lettering, no numbers, no people, no border, no watermark, ample empty margin. This is an illustration of one ${produce.name}.`,
-        steps: 4,
+    const poses = [
+      "upright, three-quarter front view",
+      "lying naturally on its left side",
+      "lying naturally on its right side",
+      "viewed from above, stem turned away from the camera",
+    ];
+    const images = await Promise.all(
+      poses.map(async (pose) => {
+        const result = object(
+          await env.AI!.run("@cf/black-forest-labs/flux-1-schnell", {
+            prompt: `Professional macro food product photograph of exactly ONE whole ${produce.name}, ${pose}. Intact exterior only, uncut, unpeeled, no slices or exposed flesh. Single item centered, fully visible, filling 72 percent of the image with empty margins. Camera at 35 degrees above table level, soft window light from upper left, lifelike skin texture, tiny natural imperfections, true color, sharp focus. Pure white background with no floor, container, props, text, border, watermark, people or other fruit. A photograph, not illustration, painting, vector, drawing, cartoon or clip art.`,
+            steps: 4,
+          }),
+        );
+        if (
+          typeof result.image !== "string" ||
+          result.image.length < 100 ||
+          result.image.length > 8_000_000
+        )
+          throw new Error("Invalid generated photo");
+        return Uint8Array.from(atob(result.image), (c) => c.charCodeAt(0));
       }),
     );
-    if (
-      typeof result.image !== "string" ||
-      result.image.length < 100 ||
-      result.image.length > 8_000_000
-    )
-      throw new Error("Invalid generated image");
-    const bytes = Uint8Array.from(atob(result.image), (c) => c.charCodeAt(0));
-    await env.ART.put(`v1:${id}`, bytes, {
-      metadata: {
-        contentType: "image/jpeg",
-        provider: "Workers AI / FLUX.1 schnell",
-        generatedAt: new Date().toISOString(),
-        name: produce.name,
-      },
-    });
+    await Promise.all(
+      images.map((bytes, view) =>
+        env.ART.put(`v2:${id}:${view}`, bytes, {
+          metadata: {
+            contentType: "image/jpeg",
+            provider: "Workers AI / FLUX.1 schnell",
+            generatedAt: new Date().toISOString(),
+            name: produce.name,
+            style: "photographic",
+            view,
+          },
+        }),
+      ),
+    );
     await env.DB.prepare(
-      "UPDATE produce SET art_status = 'ready', art_updated = ? WHERE id = ?",
+      "UPDATE produce SET art_status = 'ready', art_updated = ?, record = json_set(record, '$.artVersion', 2, '$.artVariants', 4) WHERE id = ?",
     )
       .bind(seconds(), id)
       .run();
-    return json({ status: "ready", imageUrl: `/api/art/${id}` });
+    return json({
+      status: "ready",
+      imageUrl: photoUrl(id),
+      artVersion: PHOTO_VERSION,
+      artVariants: PHOTO_VIEWS,
+    });
   } catch {
     await env.DB.prepare(
       "UPDATE produce SET art_status = 'failed', art_updated = ? WHERE id = ?",
@@ -349,8 +384,7 @@ async function generateArt(id: string, env: Env) {
     return json(
       {
         status: "failed",
-        message:
-          "The illustration couldn't be created. Your comparison is ready. You can retry the picture in a minute.",
+        message: "The picture couldn’t be created. Retry in a minute.",
       },
       502,
     );
@@ -373,7 +407,14 @@ const worker = {
         });
       const artMatch = /^\/api\/art\/([a-z0-9-]+)$/.exec(url.pathname);
       if (request.method === "GET" && artMatch && safeId(artMatch[1])) {
-        const image = await env.ART.get(`v1:${artMatch[1]}`, "arrayBuffer");
+        const view = Number(url.searchParams.get("view") || "0");
+        if (!Number.isInteger(view) || view < 0 || view >= PHOTO_VIEWS)
+          return json({ message: "Unknown image view." }, 400);
+        const key =
+          url.searchParams.get("v") === "2"
+            ? `v2:${artMatch[1]}:${view}`
+            : `v1:${artMatch[1]}`;
+        const image = await env.ART.get(key, "arrayBuffer");
         return image
           ? new Response(image, {
               headers: {
@@ -382,7 +423,7 @@ const worker = {
                 "X-Content-Type-Options": "nosniff",
               },
             })
-          : json({ message: "Illustration is not ready yet." }, 404);
+          : json({ message: "Image is not ready yet." }, 404);
       }
       const produceMatch = /^\/api\/produce\/([a-z0-9-]+)$/.exec(url.pathname);
       if (request.method === "GET" && produceMatch && safeId(produceMatch[1])) {

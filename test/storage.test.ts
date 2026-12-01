@@ -37,3 +37,35 @@ describe("saved volume preferences", () => {
     expect(saved?.produce.imageUrl).toBeUndefined();
   });
 });
+
+describe("photographic preference migration", () => {
+  it.each([false, true])(
+    "preserves dimensions and date when photos are current: %s",
+    (current) => {
+      vi.stubGlobal("localStorage", {
+        getItem: () =>
+          JSON.stringify({
+            dueDate: "2027-04-13",
+            produce: {
+              ...findProduce("apple"),
+              id: "quince",
+              name: "quince",
+              plural: "quinces",
+              dimensionsCm: [8, 7, 6],
+              imageUrl: current ? "/api/art/quince?v=2" : "/api/art/quince",
+              artStatus: "ready",
+              ...(current ? { artVersion: 2, artVariants: 4 } : {}),
+            },
+          }),
+      });
+      const saved = loadPreferences()!;
+      expect(saved.dueDate).toBe("2027-04-13");
+      expect(saved.produce.id).toBe("quince");
+      expect(saved.produce.dimensionsCm).toEqual([8, 7, 6]);
+      expect(saved.produce.imageUrl).toBe(
+        current ? "/api/art/quince?v=2" : undefined,
+      );
+      expect(saved.produce.artStatus).toBe(current ? "ready" : "missing");
+    },
+  );
+});

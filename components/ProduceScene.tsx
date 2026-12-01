@@ -3,22 +3,29 @@ import { countForVolume } from "@/lib/pregnancy";
 import { layoutPile } from "@/lib/pile";
 import { withVolume } from "@/lib/volume";
 import type { Produce } from "@/lib/types";
-import { ProduceArt } from "./ProduceArt";
-import { ReceptacleBack, ReceptacleFront, receptacleFor } from "./Receptacle";
+import { PhotoArt } from "./PhotoArt";
+import { PhotoContainer, containerPileOffset } from "./PhotoContainer";
+import { receptacleFor } from "./Receptacle";
 
 export function ProduceScene({
   produce,
   volumeMl,
+  onPhotoError,
 }: {
   produce: Produce;
   volumeMl: number | null;
+  onPhotoError?: () => void;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const { quantity, pile } = useMemo(() => {
-    const itemVolume = withVolume(produce).volumeMl;
+    const estimate = withVolume(produce);
+    const itemVolume = estimate.volumeMl;
     const quantity = volumeMl ? countForVolume(volumeMl, itemVolume) : null;
     const count = quantity ? quantity.count || quantity.raw : 0;
-    return { quantity, pile: layoutPile(count, itemVolume) };
+    return {
+      quantity,
+      pile: layoutPile(count, itemVolume, Math.max(...estimate.dimensionsCm)),
+    };
   }, [produce, volumeMl]);
   const kind =
     pile.items.length > 0 && pile.items.length <= 3
@@ -31,16 +38,18 @@ export function ProduceScene({
   return (
     <svg
       className="quantity-scene"
-      viewBox="0 0 400 320"
+      viewBox="0 0 400 350"
       role="img"
       aria-label={
         quantity ? `${label} piled in a ${kind}, by volume.` : `${label}.`
       }
     >
       <defs>
-        <g id={`fruit-${id}`}>
-          <ProduceArt produce={produce} inSvg />
-        </g>
+        {[0, 1, 2, 3].map((view) => (
+          <g key={view} id={`fruit-${id}-${view}`}>
+            <PhotoArt produce={produce} view={view} onError={onPhotoError} />
+          </g>
+        ))}
         <clipPath id={`fraction-${id}`}>
           <rect
             x="0"
@@ -59,24 +68,25 @@ export function ProduceScene({
           <feDropShadow
             dx="1"
             dy="3"
-            stdDeviation="2"
+            stdDeviation="2.6"
             floodColor="#3c291c"
-            floodOpacity=".22"
+            floodOpacity=".3"
           />
         </filter>
       </defs>
       <g transform={containerTransform}>
-        <ReceptacleBack kind={kind} />
+        <PhotoContainer kind={kind} />
       </g>
       {pile.items.map((item, index) => (
         <g
           key={index}
-          transform={`translate(${item.x} ${item.y}) rotate(${item.angle}) scale(${(item.flip * item.size) / 190} ${item.size / 190}) translate(-95 -100)`}
+          transform={`translate(${item.x} ${item.y + containerPileOffset[kind] * pile.containerScale}) rotate(${item.angle}) scale(${item.size / 190}) translate(-95 -100)`}
           data-item-fraction={item.fraction}
+          data-photo-view={item.view}
         >
           {item.fraction < 1 ? (
             <use
-              href={`#fruit-${id}`}
+              href={`#fruit-${id}-${item.view}`}
               clipPath={`url(#fraction-${id})`}
               filter={
                 pile.items.length < 400 ? `url(#shadow-${id})` : undefined
@@ -84,7 +94,7 @@ export function ProduceScene({
             />
           ) : (
             <use
-              href={`#fruit-${id}`}
+              href={`#fruit-${id}-${item.view}`}
               filter={
                 pile.items.length < 400 ? `url(#shadow-${id})` : undefined
               }
@@ -93,7 +103,7 @@ export function ProduceScene({
         </g>
       ))}
       <g transform={containerTransform}>
-        <ReceptacleFront kind={kind} id={id} />
+        <PhotoContainer kind={kind} front />
       </g>
       {quantity && (
         <g
@@ -104,12 +114,12 @@ export function ProduceScene({
           strokeWidth="1.5"
         >
           <path
-            d={`M28 291v-5m0 2h${pile.pixelsPerCm * 5}m0 -2v5`}
+            d={`M28 327v-5m0 2h${pile.pixelsPerCm * 5}m0 -2v5`}
             fill="none"
           />
           <text
             x={28 + pile.pixelsPerCm * 2.5}
-            y="307"
+            y="343"
             textAnchor="middle"
             stroke="none"
             fontSize="12"

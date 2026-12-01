@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import worker, { type Env } from "../worker/index";
+import { DatabaseSync } from "node:sqlite";
+import worker, { reserveQuota, type Env } from "../worker/index";
 describe("API boundary", () => {
   const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
   it("rejects cross-origin paid operations before calling storage or AI", async () => {
@@ -53,11 +54,18 @@ describe("API boundary", () => {
     );
     const data = (await result.json()) as {
       status: string;
-      produce: { volumeMl: number; portion: string };
+      produce: {
+        volumeMl: number;
+        portion: string;
+        artStatus: string;
+        imageUrl?: string;
+      };
     };
     expect(data.status).toBe("ready");
     expect(data.produce.volumeMl).toBeCloseTo(452.39);
     expect(data.produce.portion).not.toMatch(/weight|enter|custom/);
+    expect(data.produce.artStatus).toBe("missing");
+    expect(data.produce.imageUrl).toBeUndefined();
   });
   it("serves health without disclosing secrets", async () => {
     const result = await worker.fetch(
@@ -66,5 +74,60 @@ describe("API boundary", () => {
       context,
     );
     expect(await result.json()).toEqual({ ok: true, mode: "offline" });
+  });
+});
+
+describe("photographic cache and quota", () => {
+  const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
+  it("serves all four new views without confusing the legacy cache", async () => {
+    const get = vi.fn().mockResolvedValue(new ArrayBuffer(3));
+    for (let view = 0; view < 4; view++) {
+      const response = await worker.fetch(
+        new Request(`https://produce.test/api/art/quince?v=2&view=${view}`),
+        { ART: { get } } as unknown as Env,
+        context,
+      );
+      expect(response.status).toBe(200);
+      expect(get).toHaveBeenLastCalledWith(`v2:quince:${view}`, "arrayBuffer");
+    }
+    await worker.fetch(
+      new Request("https://produce.test/api/art/quince"),
+      { ART: { get } } as unknown as Env,
+      context,
+    );
+    expect(get).toHaveBeenLastCalledWith("v1:quince", "arrayBuffer");
+    get.mockClear();
+    for (const view of ["4", "-1", "0.5", "NaN"]) {
+      const response = await worker.fetch(
+        new Request(`https://produce.test/api/art/quince?v=2&view=${view}`),
+        { ART: { get } } as unknown as Env,
+        context,
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("reserves four calls atomically and never exceeds the daily image limit", async () => {
+    const sqlite = new DatabaseSync(":memory:");
+    sqlite.exec(
+      "CREATE TABLE quotas (key TEXT PRIMARY KEY, count INTEGER, expires INTEGER)",
+    );
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (...args: (string | number)[]) => ({
+          first: async () => sqlite.prepare(sql).get(...args),
+        }),
+      }),
+    } as unknown as D1Database;
+    try {
+      for (let i = 0; i < 3; i++)
+        expect(await reserveQuota(db, "art:today", 12, 100, 4)).toBe(true);
+      expect(await reserveQuota(db, "art:today", 12, 100, 4)).toBe(false);
+      expect(sqlite.prepare("SELECT count FROM quotas").get()?.count).toBe(12);
+      expect(await reserveQuota(db, "art:small", 3, 100, 4)).toBe(false);
+      expect(await reserveQuota(db, "art:off", 0, 100, 4)).toBe(false);
+    } finally {
+      sqlite.close();
+    }
   });
 });
