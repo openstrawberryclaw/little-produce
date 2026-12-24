@@ -1,5 +1,20 @@
 import type { ArtKind, Produce } from "./types";
 
+// A measured whole fruit takes precedence over the geometric estimate, even
+// when a cached result still contains a model's older dimensions.
+const measured = new Map([
+  [
+    "pineapple",
+    {
+      volumeMl: 1420,
+      dimensionsCm: [21.78, 13.29, 13.27] as [number, number, number],
+      portion: "One whole MD2 pineapple",
+      sourceLabel: "Shamsudin et al. (2023), Table 1, water displacement",
+      sourceUrl: "https://dergipark.org.tr/en/download/article-file/3441857",
+    },
+  ],
+]);
+
 // Editorial estimates of the outer dimensions of one typical whole item, in cm.
 // These are intentionally separate from edible-portion weights.
 const dimensions: Record<string, [number, number, number]> = {
@@ -18,7 +33,6 @@ const dimensions: Record<string, [number, number, number]> = {
   watermelon: [32, 25, 25],
   cantaloupe: [15, 15, 15],
   "honeydew melon": [19, 17, 17],
-  pineapple: [22, 12, 12],
   "dragon fruit": [12, 9, 8],
   pitaya: [12, 9, 8],
   raspberry: [2, 1.8, 1.8],
@@ -71,6 +85,9 @@ export function withVolume(
   suggested?: unknown,
 ): Produce & { volumeMl: number; dimensionsCm: [number, number, number] } {
   const key = produce.name.toLowerCase();
+  const reference = measured.get(produce.id) ?? measured.get(key);
+  if (reference)
+    return { ...produce, custom: undefined, grams: null, ...reference };
   const axes =
     dimensions[produce.id.replaceAll("-", " ")] ??
     dimensions[key] ??

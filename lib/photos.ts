@@ -16,6 +16,7 @@ const bundled: Record<string, [keyof typeof atlases, number]> = {
   banana: ["long", 0],
   carrot: ["long", 1],
   broccoli: ["long", 2],
+  pineapple: ["pineapple", 0],
 };
 export function bundledPhoto(id: string) {
   const entry = bundled[id];

@@ -3,6 +3,19 @@ import { DatabaseSync } from "node:sqlite";
 import worker, { reserveQuota, type Env } from "../worker/index";
 describe("API boundary", () => {
   const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
+  it("serves the pineapple reference ahead of a previously generated record", async () => {
+    const response = await worker.fetch(
+      new Request("https://produce.test/api/produce/pineapple"),
+      {} as Env,
+      context,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: "pineapple",
+      volumeMl: 1420,
+      dimensionsCm: [21.78, 13.29, 13.27],
+    });
+  });
   it("rejects cross-origin paid operations before calling storage or AI", async () => {
     const result = await worker.fetch(
       new Request("https://produce.test/api/resolve", {
@@ -79,6 +92,32 @@ describe("API boundary", () => {
 
 describe("illustration cache and quota", () => {
   const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
+  it("does not charge the image quota for a bundled pineapple", async () => {
+    const prepare = vi.fn((sql: string) => {
+      const stmt = {
+        bind: () => stmt,
+        first: async () => ({ count: 1 }),
+        run: async () => ({}),
+      };
+      if (sql.includes("UPDATE produce"))
+        throw new Error("unexpected generation");
+      return stmt;
+    });
+    const run = vi.fn();
+    const result = await worker.fetch(
+      new Request("https://produce.test/api/art/pineapple", { method: "POST" }),
+      { DB: { prepare }, AI: { run } } as unknown as Env,
+      context,
+    );
+    expect(await result.json()).toMatchObject({
+      status: "bundled",
+      atlas: { src: "/produce-cartoon/pineapple.png" },
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(
+      prepare.mock.calls.filter(([sql]) => sql.includes("INSERT INTO quotas")),
+    ).toHaveLength(1);
+  });
   it("serves all four new views without confusing the legacy cache", async () => {
     const get = vi.fn().mockResolvedValue(new ArrayBuffer(3));
     for (let view = 0; view < 4; view++) {

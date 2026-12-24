@@ -154,5 +154,18 @@
     "emoji": "🌿",
     "color": "#779064",
     "kind": "leaf"
+  },
+  {
+    "id": "pineapple",
+    "name": "pineapple",
+    "plural": "pineapples",
+    "aliases": ["pineapples", "ananas", "piña", "piñas", "md2 pineapple"],
+    "grams": null,
+    "portion": "One whole MD2 pineapple",
+    "sourceUrl": "https://dergipark.org.tr/en/download/article-file/3441857",
+    "sourceLabel": "Shamsudin et al. (2023), Table 1",
+    "emoji": "🍍",
+    "color": "#efb339",
+    "kind": "round"
   }
 ]

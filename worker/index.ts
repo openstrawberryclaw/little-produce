@@ -1,6 +1,7 @@
 import { findProduce, normalizeQuery, validQuery } from "../lib/catalog";
 import { withVolume } from "../lib/volume";
 import {
+  bundledPhoto,
   PHOTO_VERSION,
   PHOTO_VIEWS,
   photoUrl,
@@ -79,6 +80,8 @@ async function rateLimit(request: Request, env: Env) {
 }
 function hydrated(row: Row): Produce {
   const stored = JSON.parse(row.record);
+  const bundled = findProduce(stored.id);
+  if (bundled) return bundled;
   const ready =
     row.art_status === "ready" &&
     stored.artVersion === PHOTO_VERSION &&
@@ -94,12 +97,14 @@ function hydrated(row: Row): Produce {
   });
 }
 async function getProduce(id: string, env: Env): Promise<Produce | null> {
+  const bundled = findProduce(id);
+  if (bundled) return bundled;
   const row = await env.DB.prepare(
     "SELECT record, art_status, art_updated FROM produce WHERE id = ?",
   )
     .bind(id)
     .first<Row>();
-  return row ? hydrated(row) : (findProduce(id) ?? null);
+  return row ? hydrated(row) : null;
 }
 async function storeProduce(produce: Produce, query: string, env: Env) {
   await env.DB.batch([
@@ -170,11 +175,7 @@ async function resolve(query: string, env: Env): Promise<ResolveResult> {
       options: ambiguous[normalized],
     };
   const seed = findProduce(query);
-  if (seed)
-    return {
-      status: "ready",
-      produce: await storeProduce(seed, normalized, env),
-    };
+  if (seed) return { status: "ready", produce: seed };
   const cached = await env.DB.prepare(
     "SELECT p.record, p.art_status, p.art_updated FROM aliases a JOIN produce p ON p.id = a.produce_id WHERE a.query = ?",
   )
@@ -188,7 +189,7 @@ async function resolve(query: string, env: Env): Promise<ResolveResult> {
     return {
       status: "error",
       message:
-        "This offline preview includes twelve produce choices. New names need the live produce service.",
+        "This offline preview includes thirteen produce choices. New names need the live produce service.",
     };
   const day = new Date().toISOString().slice(0, 10);
   if (
@@ -288,6 +289,8 @@ async function resolve(query: string, env: Env): Promise<ResolveResult> {
 async function generateArt(id: string, env: Env) {
   const produce = await getProduce(id, env);
   if (!produce) return json({ message: "Choose a produce item first." }, 404);
+  const atlas = bundledPhoto(produce.id);
+  if (atlas) return json({ status: "bundled", atlas });
   if (produce.artStatus === "ready")
     return json({
       status: "ready",

@@ -9,12 +9,12 @@ Type a fruit or vegetable, set a due date, and see the completed pregnancy week 
 ## Features
 
 - Due date and selected produce saved on the device, including migration from earlier saved preferences.
-- Automatic whole-item volume estimates from typical dimensions; no edible-weight comparison or USDA lookup.
+- Automatic whole-item volume comparisons using measured references where available and typical dimensions otherwise.
 - An irregular, depth-sorted pile with individual rotations, overlap, contact shadows and an approximate scale bar.
 - A fixed, deterministic item count, including a partial final item when needed. No grid, tile pattern, or quantity multipliers.
 - Completed weeks 41 and 42 continue after the due date.
 - No week slider, comparison panel, medical disclaimer, or editable estimates in the interface.
-- Twelve bundled produce choices with four soft cartoon views each, matching illustrated bowls/baskets/trays, and automatically generated views for free-text choices.
+- Thirteen bundled produce choices with four cartoon illustrations each, matching illustrated bowls/baskets/trays, and automatically generated views for free-text choices.
 
 The model and its approximations are documented in [data/SOURCES.md](data/SOURCES.md). Fruit sizes vary. The comparison uses the volume of the fruit itself, excluding air between pieces in the pile. Perspective and occlusion mean some pieces sit behind others; the renderer still places the exact displayed quantity.
 
@@ -27,7 +27,7 @@ npm ci
 npm run dev:offline
 ```
 
-Open `http://localhost:8788`. Offline mode supports the twelve bundled items, due dates, the completed week, and automatic volume estimates. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
+Open `http://localhost:8788`. Offline mode supports the thirteen bundled items, due dates, the completed week, and automatic volume estimates. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
 
 For fast frontend editing, `npm run dev` starts Next.js at `http://localhost:3100`. Only bundled choices work on this frontend-only server; `/api/*` routes run in the Worker preview.
 

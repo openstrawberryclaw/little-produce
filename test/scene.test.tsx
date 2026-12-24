@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProduceScene } from "../components/ProduceScene";
+import { pineappleTray } from "../components/Pineapple";
 import { catalog, findProduce } from "../lib/catalog";
 import { layoutPile } from "../lib/pile";
 import { countForVolume, volumeAtWeek } from "../lib/pregnancy";
@@ -82,6 +83,68 @@ describe("natural produce piles", () => {
       <ProduceScene produce={findProduce("strawberry")!} volumeMl={null} />,
     );
     expect(html).not.toContain("data-item-fraction");
+  });
+});
+describe("pineapple comparisons", () => {
+  const fruit = withVolume(findProduce("pineapple")!);
+  it("uses the measured whole volume before estimates, including old suggestions", () => {
+    const result = withVolume({ ...fruit, volumeMl: 1658.76 }, [22, 12, 12]);
+    expect(result.volumeMl).toBe(1420);
+    expect(result.grams).toBeNull();
+    expect(result.sourceLabel).toContain("water displacement");
+    expect(result.dimensionsCm).toEqual([21.78, 13.29, 13.27]);
+  });
+  it.each([
+    [20, 0.2],
+    [26, 0.5],
+    [31, 1],
+    [38, 2.1],
+    [40, 2.3],
+    [41, 2.4],
+    [42, 2.5],
+  ])("renders the expected portions at week %i", (week, expected) => {
+    const html = renderToStaticMarkup(
+      <ProduceScene produce={fruit} volumeMl={volumeAtWeek(week)} />,
+    );
+    const parts = [...html.matchAll(/data-item-fraction="([^"]+)"/g)].map(
+      (match) => Number(match[1]),
+    );
+    expect(parts).toHaveLength(Math.ceil(expected));
+    expect(parts.reduce((sum, value) => sum + value, 0)).toBeCloseTo(expected);
+    expect(parts.slice(0, Math.floor(expected))).toEqual(
+      Array(Math.floor(expected)).fill(1),
+    );
+    expect(html).toContain('href="/produce-cartoon/pineapple.png"');
+    expect(html).not.toMatch(/api\/art|clip-path="url\(#fraction-/);
+  });
+  it("keeps one scale through week 42 and places each cut piece in front of the fruit, inside the rim", () => {
+    let lastWidth = 0;
+    for (let week = 8; week <= 42; week++) {
+      const { count, raw } = countForVolume(
+        volumeAtWeek(week)!,
+        fruit.volumeMl,
+      );
+      const tray = pineappleTray(
+        count || raw,
+        fruit.dimensionsCm[1],
+        fruit.volumeMl,
+      );
+      const last = tray.items.at(-1)!;
+      expect(tray.pixelsPerCm).toBe(8.3);
+      expect(tray.items[0].size).toBeGreaterThanOrEqual(lastWidth);
+      lastWidth = tray.items[0].size;
+      expect(
+        tray.items.reduce((sum, item) => sum + item.fraction, 0),
+      ).toBeCloseTo(count || raw, 8);
+      expect(last.y).toBeLessThan(270);
+      if (tray.fraction > 0) {
+        expect(last.fraction).toBe(tray.fraction);
+        expect(last.view).toBe(tray.fraction <= 0.1 ? 3 : 2);
+        expect(tray.items.slice(0, -1).every((item) => item.y < last.y)).toBe(
+          true,
+        );
+      }
+    }
   });
 });
 describe("automatic volume estimates", () => {

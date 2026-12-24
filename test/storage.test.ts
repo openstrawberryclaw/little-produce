@@ -3,6 +3,30 @@ import { loadPreferences } from "../lib/storage";
 import { findProduce } from "../lib/catalog";
 afterEach(() => vi.unstubAllGlobals());
 describe("saved volume preferences", () => {
+  it("replaces the previous generated pineapple without changing the date", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () =>
+        JSON.stringify({
+          dueDate: "2027-04-13",
+          produce: {
+            id: "pineapple",
+            name: "pineapple",
+            plural: "pineapples",
+            kind: "berry",
+            dimensionsCm: [22, 12, 12],
+            volumeMl: 1658.76,
+            imageUrl: "/api/art/pineapple?v=4",
+            artVersion: 4,
+            artVariants: 4,
+          },
+        }),
+    });
+    const saved = loadPreferences()!;
+    expect(saved.dueDate).toBe("2027-04-13");
+    expect(saved.produce.volumeMl).toBe(1420);
+    expect(saved.produce.imageUrl).toBeUndefined();
+    expect(saved.produce).toEqual(findProduce("pineapple"));
+  });
   it("preserves the due date and choice while discarding an old custom weight", () => {
     vi.stubGlobal("localStorage", {
       getItem: () =>

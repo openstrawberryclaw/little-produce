@@ -1,3 +1,4 @@
+import { findProduce } from "./catalog";
 import { hasPhotos, photoUrl } from "./photos";
 import { withVolume } from "./volume";
 import type { Produce } from "./types";
@@ -23,6 +24,8 @@ export function loadPreferences(): Preferences | null {
       typeof data.produce.plural !== "string"
     )
       return null;
+    const bundled = findProduce(data.produce.id);
+    if (bundled) return { dueDate: data.dueDate, produce: bundled };
     // Cached user preferences cannot introduce external images or links.
     if (
       data.produce.imageUrl &&

@@ -14,7 +14,9 @@ Weeks 1–7 have no numeric volume comparison. Completed weeks are calculated fr
 
 ## Whole produce volume
 
-`lib/volume.ts` contains editorial estimates of typical outer dimensions in centimeters, including the whole fruit’s peel/pit but excluding protruding leaves or stems. They are not measured datasets. Whole-item volume is approximated as an ellipsoid: π × length × width × depth / 6. Curved or irregular produce uses this same simple approximation.
+Measured whole-item volumes take precedence over dimension estimates in `lib/volume.ts`. Pineapple uses a **1,420 mL** reference. Shamsudin et al., [Some Engineering Properties of Pineapple Fruit](https://dergipark.org.tr/en/download/article-file/3441857), Table 1 (2023), report this mean by water displacement for five MD2 pineapples. The sample ranged from 1,300 to 1,600 mL. Mean length, width and thickness were 21.78, 13.29 and 13.27 cm. These are reference values for one variety. At week 42, 3,547.6 mL divided by 1,420 mL rounds to 2.5 pineapples.
+
+For other produce, editorial estimates cover typical outer dimensions in centimeters, including the peel and pit but excluding protruding leaves or stems. The default volume approximation is π × length × width × depth / 6, an ellipsoid. Curved and irregular shapes can differ considerably from this approximation.
 
 For new produce names, Workers AI supplies approximate dimensions. The app validates those dimensions and falls back to a known-name or shape-based estimate if they are missing or invalid. It never asks the user to measure anything. All resulting volumes are bounded to 0.1–100,000 mL. Existing custom weights are ignored when migrating preferences.
 
@@ -22,6 +24,8 @@ Legacy `grams` and USDA links in seed records are historical provenance only. Th
 
 ## Count and illustration
 
-Count = estimated baby volume / estimated whole-item volume, rounded to a tenth below ten items and a whole item thereafter. Tiny quantities remain explicitly below 0.1. The renderer creates one individual instance per whole item, plus a clipped partial instance when needed. A deterministic contact simulation places and depth-sorts the pieces; natural overlap can hide portions of pieces behind others. Air between items and the container are not included in the summed produce volume.
+Count = estimated baby volume / estimated whole-item volume, rounded to a tenth below ten items and a whole item thereafter. Tiny quantities remain explicitly below 0.1. The renderer creates one individual instance per whole item, plus a partial instance when needed. A deterministic contact simulation places and depth-sorts most piles. Natural overlap can hide portions of pieces behind others.
+
+Pineapple uses a fixed scale based on fruit width, with upright fruit at the back of a tray and any cut piece at the front. A slice depicts one tenth. Smaller pieces scale in three dimensions by the cube root of the volume ratio. A distinct half and cut faces on varying heights of rind depict larger portions. The drawings approximate shape and perspective. The numeric comparison uses the volume ratio throughout. Air between items and the container are not included in the summed produce volume.
 
 The pile contact model uses equivalent-volume spheres; each illustrated item is sized using its estimated longest outer dimension. The approximate scale bar follows that same scene scale. Actual produce has a different shape and varies in size. Sources checked 2026-11-26.

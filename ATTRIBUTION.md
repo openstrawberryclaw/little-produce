@@ -8,7 +8,7 @@ Source code, original SVG artwork, and generated cartoon assets in `public/produ
 
 ## Volume model
 
-See [data/SOURCES.md](data/SOURCES.md) for the fetal-volume model, primary study links, editorial interpolations, typical produce dimensions and rendering assumptions. Dimensions are estimates, not measured data. The whole-produce comparison no longer uses USDA edible weights. Legacy seed weight fields are retained only as historical provenance from public-domain USDA records.
+See [data/SOURCES.md](data/SOURCES.md) for the fetal-volume model, primary study links, editorial interpolations, typical produce dimensions and rendering assumptions. Pineapple uses published measurements. The other produce dimensions are estimates. The whole-produce comparison no longer uses USDA edible weights. Legacy seed weight fields are retained only as historical provenance from public-domain USDA records.
 
 ## Runtime images
 

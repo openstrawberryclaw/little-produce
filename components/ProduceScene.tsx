@@ -4,6 +4,7 @@ import { layoutPile } from "@/lib/pile";
 import { withVolume } from "@/lib/volume";
 import type { Produce } from "@/lib/types";
 import { PhotoArt } from "./PhotoArt";
+import { Pineapple, pineappleTray } from "./Pineapple";
 import { PhotoContainer, containerPileOffset } from "./PhotoContainer";
 import { receptacleFor } from "./Receptacle";
 
@@ -17,14 +18,18 @@ export function ProduceScene({
   onPhotoError?: () => void;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const { quantity, pile } = useMemo(() => {
+  const { quantity, pile, pineapple } = useMemo(() => {
     const estimate = withVolume(produce);
     const itemVolume = estimate.volumeMl;
     const quantity = volumeMl ? countForVolume(volumeMl, itemVolume) : null;
     const count = quantity ? quantity.count || quantity.raw : 0;
+    const pineapple = produce.id === "pineapple";
     return {
       quantity,
-      pile: layoutPile(count, itemVolume, Math.max(...estimate.dimensionsCm)),
+      pineapple,
+      pile: pineapple
+        ? pineappleTray(count, estimate.dimensionsCm[1], itemVolume)
+        : layoutPile(count, itemVolume, Math.max(...estimate.dimensionsCm)),
     };
   }, [produce, volumeMl]);
   const kind =
@@ -45,11 +50,13 @@ export function ProduceScene({
       }
     >
       <defs>
-        {[0, 1, 2, 3].map((view) => (
-          <g key={view} id={`fruit-${id}-${view}`}>
-            <PhotoArt produce={produce} view={view} onError={onPhotoError} />
-          </g>
-        ))}
+        {!pineapple &&
+          quantity &&
+          [0, 1, 2, 3].map((view) => (
+            <g key={view} id={`fruit-${id}-${view}`}>
+              <PhotoArt produce={produce} view={view} onError={onPhotoError} />
+            </g>
+          ))}
         <clipPath id={`fraction-${id}`}>
           <rect
             x="0"
@@ -77,31 +84,40 @@ export function ProduceScene({
       <g transform={containerTransform}>
         <PhotoContainer kind={kind} />
       </g>
-      {pile.items.map((item, index) => (
-        <g
-          key={index}
-          transform={`translate(${item.x} ${item.y + containerPileOffset[kind] * pile.containerScale}) rotate(${item.angle}) scale(${item.size / 190}) translate(-95 -100)`}
-          data-item-fraction={item.fraction}
-          data-photo-view={item.view}
-        >
-          {item.fraction < 1 ? (
-            <use
-              href={`#fruit-${id}-${item.view}`}
-              clipPath={`url(#fraction-${id})`}
-              filter={
-                pile.items.length < 400 ? `url(#shadow-${id})` : undefined
-              }
-            />
-          ) : (
-            <use
-              href={`#fruit-${id}-${item.view}`}
-              filter={
-                pile.items.length < 400 ? `url(#shadow-${id})` : undefined
-              }
-            />
-          )}
-        </g>
-      ))}
+      {pile.items.map((item, index) =>
+        pineapple ? (
+          <Pineapple
+            key={index}
+            item={item}
+            shadow={`url(#shadow-${id})`}
+            onError={onPhotoError}
+          />
+        ) : (
+          <g
+            key={index}
+            transform={`translate(${item.x} ${item.y + containerPileOffset[kind] * pile.containerScale}) rotate(${item.angle}) scale(${item.size / 190}) translate(-95 -100)`}
+            data-item-fraction={item.fraction}
+            data-photo-view={item.view}
+          >
+            {item.fraction < 1 ? (
+              <use
+                href={`#fruit-${id}-${item.view}`}
+                clipPath={`url(#fraction-${id})`}
+                filter={
+                  pile.items.length < 400 ? `url(#shadow-${id})` : undefined
+                }
+              />
+            ) : (
+              <use
+                href={`#fruit-${id}-${item.view}`}
+                filter={
+                  pile.items.length < 400 ? `url(#shadow-${id})` : undefined
+                }
+              />
+            )}
+          </g>
+        ),
+      )}
       <g transform={containerTransform}>
         <PhotoContainer kind={kind} front />
       </g>

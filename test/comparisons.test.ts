@@ -54,7 +54,8 @@ describe("catalog and queries", () => {
   it("resolves only exact aliases, not unintended varieties", () => {
     expect(findProduce("  Strawberries ")?.id).toBe("strawberry");
     expect(findProduce("baby carrot")).toBeUndefined();
-    expect(findProduce("pineapple")).toBeUndefined();
+    expect(findProduce("  Pineapples ")?.id).toBe("pineapple");
+    expect(findProduce("custard apple")).toBeUndefined();
   });
   it("has automatic volume estimates and unique identifiers", () => {
     expect(new Set(catalog.map((p) => p.id)).size).toBe(catalog.length);
