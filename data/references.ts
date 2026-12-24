@@ -24,6 +24,16 @@ export const references = new Map(
     cucumber: single(391),
     peach: single(124),
     pear: single(157),
+    feijoa: reference(
+      48,
+      "Midpoint of regional fruit volume means, Graph 6",
+      "https://bsu.ge/text_files/ge_file_7602_2.pdf#page=60",
+    ),
+    loquat: reference(
+      43.01,
+      "Mean of six cultivar volumes, Table 1",
+      "https://www.mdpi.com/2311-7524/11/12/1445",
+    ),
     strawberry: reference(
       12.38,
       "Mean of two strawberry cultivar means, Table 3",

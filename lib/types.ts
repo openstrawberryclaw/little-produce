@@ -1,4 +1,4 @@
-import type { Shape } from "@/data/produce-profiles";
+import type { Axes, Shape } from "@/data/produce-profiles";
 export type ArtKind =
   | "berry"
   | "apple"
@@ -17,7 +17,13 @@ export type Produce = {
   volumeMl?: number;
   dimensionsCm?: [number, number, number];
   shape?: Shape;
-  sizeClues?: { displacementMl?: number; anchor?: string; ratio?: number };
+  sizeClues?: {
+    observedCm?: Axes | null;
+    marketMm?: [Axes, Axes];
+    displacementMl?: number;
+    anchor?: string;
+    ratio?: number;
+  };
   texture?: "smooth" | "spotted" | "bumpy" | "striped" | "ridged";
   portion: string;
   sourceUrl: string | null;

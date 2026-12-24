@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clearEdgeBackground } from "../lib/photo-cutout";
 import { bundledPhoto } from "../lib/photos";
-import { catalog } from "../lib/catalog";
+import { catalog, illustratedShapes } from "../lib/catalog";
 describe("illustrated assets", () => {
   it("removes chroma backdrops while keeping pale produce opaque", () => {
     const pixels = new Uint8ClampedArray(5 * 5 * 4);
@@ -16,9 +16,13 @@ describe("illustrated assets", () => {
     expect(pixels[(2 * 5 + 2) * 4 + 3]).toBe(255);
   });
 
-  it("provides an atlas for every bundled choice", () => {
-    for (const item of catalog)
-      expect(bundledPhoto(item.id)?.width).toBeGreaterThan(0);
+  it("provides an atlas or a registered local drawing for every bundled choice", () => {
+    for (const item of catalog) {
+      if (illustratedShapes.has(item.id)) {
+        expect(item.texture).toBeDefined();
+        expect(item.shape).toBeDefined();
+      } else expect(bundledPhoto(item.id)?.width, item.id).toBeGreaterThan(0);
+    }
   });
   it("removes the outside background while preserving enclosed white fruit details", () => {
     const pixels = new Uint8ClampedArray(5 * 5 * 4).fill(255);

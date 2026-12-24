@@ -579,4 +579,19 @@ export const profiles: Record<string, Profile> = {
   "broccoli-floret": ["crown", [5.4, 4.5, 4.4], "408032"],
   "cauliflower-floret": ["crown", [4.8, 4, 3.9], "e6deba"],
   "baby-bok-choy": ["leafy", [12, 6, 5.6], "68a252", "heads of baby bok choy"],
+  feijoa: [
+    "oval",
+    [5.8, 4, 3.95],
+    "80a44d",
+    "feijoas",
+    ["pineapple guava", "pineapple guavas"],
+  ],
+  loquat: ["oval", [4.85, 4.07, 3.81], "f4a12d"],
+  tamarillo: [
+    "oval",
+    [7, 4.5, 4.5],
+    "cc4633",
+    "tamarillos",
+    ["tree tomato", "tree tomatoes"],
+  ],
 };

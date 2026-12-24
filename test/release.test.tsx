@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { existsSync } from "node:fs";
-import { catalog, findProduce } from "../lib/catalog";
+import { catalog, findProduce, illustratedShapes } from "../lib/catalog";
 import { countForVolume, volumeAtWeek } from "../lib/pregnancy";
 import { layoutPile } from "../lib/pile";
 import { pineappleTray } from "../components/Pineapple";
 import { ProduceScene } from "../components/ProduceScene";
 import { section } from "../components/CutPiece";
-import { withVolume, validDimensions } from "../lib/volume";
+import { withVolume, validDimensions, validMarketRange } from "../lib/volume";
 import { bundledPhoto } from "../lib/photos";
 import { references } from "../data/references";
 import { shapes } from "../data/produce-profiles";
@@ -16,6 +16,9 @@ import { shapes } from "../data/produce-profiles";
 // regression guards against unit or serving-size mistakes, not study ranges.
 const bands: [number, number, string][] = [
   [0.15, 0.6, "pea"],
+  [30, 65, "loquat"],
+  [41, 55, "feijoa"],
+  [50, 105, "tamarillo"],
   [0.6, 3, "blueberry cranberry"],
   [
     1,
@@ -83,13 +86,22 @@ describe("catalog release checks", () => {
           expect(findProduce(alias)?.id, alias).toBe(id);
         expect(validDimensions(p.dimensionsCm)).toBe(true);
         expect(p.grams).toBeNull();
-        const atlas = bundledPhoto(id)!;
-        expect(existsSync("public" + atlas.src), id).toBe(true);
-        if (id === "pineapple") continue;
-        for (const [x, y, w, h] of atlas.frames) {
-          expect(x + w).toBeLessThanOrEqual(atlas.width);
-          expect(y + h).toBeLessThanOrEqual(atlas.height);
+        const atlas = bundledPhoto(id);
+        if (atlas) expect(existsSync("public" + atlas.src), id).toBe(true);
+        else {
+          expect(illustratedShapes.has(id), id).toBe(true);
+          const markup = renderToStaticMarkup(
+            <ProduceScene produce={p} volumeMl={1.5 * p.volumeMl!} />,
+          );
+          expect(markup).toContain('data-illustration="local"');
+          expect(markup).toContain("data-cut-face");
         }
+        if (id === "pineapple") continue;
+        if (atlas)
+          for (const [x, y, w, h] of atlas.frames) {
+            expect(x + w).toBeLessThanOrEqual(atlas.width);
+            expect(y + h).toBeLessThanOrEqual(atlas.height);
+          }
         let prev = 200;
         for (let part = 1; part <= 9; part++) {
           const cut = section(p, part / 10);
@@ -217,6 +229,97 @@ describe("unfamiliar produce", () => {
       ).toBeCloseTo(6, 1);
       expect(withVolume(result).volumeMl).toBe(result.volumeMl);
     }
+  });
+  it("keeps size differences even when the model repeats a rounded displacement and ratio", () => {
+    const sizeClues = { displacementMl: 40, anchor: "kiwi", ratio: 0.8 };
+    const first = withVolume(
+      {
+        ...sample,
+        sizeClues: {
+          ...sizeClues,
+          marketMm: [
+            [35, 30, 30],
+            [55, 45, 45],
+          ],
+        },
+      },
+      [4.4, 3.6, 3.6],
+    );
+    const second = withVolume(
+      {
+        ...sample,
+        sizeClues: {
+          ...sizeClues,
+          marketMm: [
+            [60, 40, 40],
+            [80, 50, 50],
+          ],
+        },
+      },
+      [7, 4.5, 4.5],
+    );
+    expect(first.volumeMl).toBeLessThan(34);
+    expect(second.volumeMl).toBeGreaterThan(70);
+    expect(
+      withVolume({ ...sample, sizeClues }, [4.4, 3.6, 3.6]).volumeMl,
+    ).toBeLessThan(
+      withVolume({ ...sample, sizeClues }, [7, 4.5, 4.5]).volumeMl,
+    );
+    for (const estimate of [first, second]) {
+      let saved = estimate;
+      for (let i = 0; i < 10; i++)
+        saved = withVolume(JSON.parse(JSON.stringify(saved)));
+      expect(saved).toEqual(estimate);
+    }
+  });
+  it("discards inverted, impossible, and wrong-unit ranges", () => {
+    for (const invalid of [
+      [],
+      "45",
+      [
+        [0, 1, 2],
+        [4, 5, 6],
+      ],
+      [
+        [60, 40, 45],
+        [40, 50, 50],
+      ],
+      [
+        [1, 1, 1],
+        [999, 999, 999],
+      ],
+    ])
+      expect(validMarketRange(invalid)).toBe(false);
+    const sizeClues = { displacementMl: 113, anchor: "apple", ratio: 0.61 };
+    const result = withVolume(
+      {
+        ...sample,
+        sizeClues: {
+          ...sizeClues,
+          marketMm: [
+            [5, 5, 5],
+            [7, 7, 7],
+          ],
+        },
+      },
+      [6, 6, 6],
+    );
+    expect(result.volumeMl).toBeCloseTo(113, 0);
+    const estimate = withVolume(
+      {
+        ...sample,
+        sizeClues: {
+          ...sizeClues,
+          marketMm: [
+            [50, 50, 50],
+            [70, 70, 70],
+          ],
+        },
+      },
+      [60, 60, 60],
+    );
+    expect(estimate.volumeMl).toBeCloseTo(113, 0);
+    expect(estimate.dimensionsCm[0]).toBeCloseTo(6, 1);
   });
   it("draws every local shape without an AI image, a network request, or an emoji", () => {
     for (const shape of Object.keys(shapes) as (keyof typeof shapes)[]) {

@@ -14,7 +14,7 @@ Type a fruit or vegetable, set a due date, and see the completed pregnancy week 
 - A fixed, deterministic item count, including a partial final item when needed. No grid, tile pattern, or quantity multipliers.
 - Completed weeks 41 and 42 continue after the due date.
 - No week slider, comparison panel, medical disclaimer, or editable estimates in the interface.
-- 121 built-in choices with exact aliases and automatic portion illustrations. Newly recognized produce renders locally using its shape, dimensions, skin color and texture.
+- 124 built-in choices with exact aliases and automatic portion illustrations. Newly recognized produce renders locally using its shape, dimensions, skin color and texture.
 
 The model and its approximations are documented in [data/SOURCES.md](data/SOURCES.md). Fruit sizes vary. The comparison uses the volume of the fruit itself, excluding air between pieces in the pile. Perspective and occlusion mean some pieces sit behind others; the renderer still places the exact displayed quantity.
 
@@ -27,7 +27,7 @@ npm ci
 npm run dev:offline
 ```
 
-Open `http://localhost:8788`. Offline mode supports the 121 built-in items, due dates, completed weeks and automatic volume comparisons. Unfamiliar names need the live resolver.
+Open `http://localhost:8788`. Offline mode supports the 124 built-in items, due dates, completed weeks and automatic volume comparisons. Unfamiliar names need the live resolver.
 
 For fast frontend editing, `npm run dev` starts Next.js at `http://localhost:3100`. Only bundled choices work on this frontend-only server; `/api/*` routes run in the Worker preview.
 
@@ -38,7 +38,7 @@ npm run check
 npm run format
 ```
 
-Release checks validate aliases, measurement sources, cut geometry, the image files, custom name resolution and all 4,235 catalog comparisons across weeks 8–42. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
+Release checks validate aliases, measurement sources, cut geometry, the image files, custom name resolution and all 4,340 catalog comparisons across weeks 8–42. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
 
 ## Deploy your own copy
 

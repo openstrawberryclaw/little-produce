@@ -5,7 +5,7 @@ import worker, { type Env } from "../worker/index";
 import { withVolume } from "../lib/volume";
 import type { Produce } from "../lib/types";
 
-function harness() {
+function harness(overrides: Record<string, unknown> = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
   const db = {
@@ -34,6 +34,7 @@ function harness() {
           anchor: "apple",
           ratio: 1.03,
           displacementMl: 190,
+          ...overrides,
         },
       };
     },
@@ -62,6 +63,32 @@ function harness() {
   return { sqlite, run, post };
 }
 describe("text-only resolver", () => {
+  it("checks market dimensions across the API, cache and browser with a missing anchor", async () => {
+    const { sqlite, run, post } = harness({
+      dimensionsCm: [60, 60, 60],
+      marketMm: [
+        [50, 50, 50],
+        [70, 70, 70],
+      ],
+      shape: "round",
+      ratio: null,
+      displacementMl: 113,
+    });
+    try {
+      const { produce } = await post("medlar");
+      expect(produce.sizeClues?.marketMm).toEqual([
+        [50, 50, 50],
+        [70, 70, 70],
+      ]);
+      expect(produce.volumeMl).toBeCloseTo(113, 0);
+      expect(produce.dimensionsCm?.[0]).toBeCloseTo(6, 1);
+      const saved = (await post("medlars", 0)).produce;
+      expect(withVolume(saved).volumeMl).toBe(produce.volumeMl);
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      sqlite.close();
+    }
+  });
   it("supports more than three new illustrated choices and never calls an image model", async () => {
     const { sqlite, run, post } = harness();
     try {
@@ -69,8 +96,8 @@ describe("text-only resolver", () => {
         "quince",
         "medlar",
         "sapote",
-        "feijoa",
-        "tamarillo",
+        "salak",
+        "longan",
         "jambul",
       ]) {
         const result = await post(name);
@@ -99,6 +126,11 @@ describe("text-only resolver", () => {
       expect((await post("quinces", 0)).produce).toEqual(item.produce);
       expect((await post("Piña", 0)).produce.volumeMl).toBe(1420);
       expect((await post("dragonfruit", 0)).produce.volumeMl).toBe(309.77);
+      expect((await post("loquat", 0)).produce.volumeMl).toBe(43.01);
+      expect((await post("pineapple guava", 0)).produce.volumeMl).toBe(48);
+      expect((await post("tree tomatoes", 0)).produce.volumeMl).toBeCloseTo(
+        74.22,
+      );
       expect((await post("unfamiliar", 0)).status).toBe("error");
       expect(run).toHaveBeenCalledTimes(1);
     } finally {

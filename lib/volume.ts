@@ -62,9 +62,33 @@ function unitVolume(id: string) {
 function finiteMl(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n) && n >= 0.1 && n <= 100000;
 }
-// Treat the three estimates as fallible cues. Their median rejects a single
-// order-of-magnitude error, e.g. mm entered as cm by a model. Two estimates
-// are blended only when reasonably consistent. Never accept a client volume.
+export function validMarketRange(value: unknown): value is [Axes, Axes] {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  const [low, high] = value;
+  return (
+    [low, high].every(
+      (v) =>
+        Array.isArray(v) &&
+        v.length === 3 &&
+        v.every((n) => typeof n === "number" && n >= 1 && n <= 1000),
+    ) && low.every((d: number, i: number) => d <= high[i] && high[i] <= 2.5 * d)
+  );
+}
+function marketCenter(range: [Axes, Axes]): Axes {
+  const [low, high] = range;
+  // Midpoint of each typical mature dimension, converting mm to cm.
+  return low.map((d, i) => (d + high[i]) / 20) as Axes;
+}
+function plausibleAxes(axes: Axes | undefined, shape: Shape): axes is Axes {
+  if (!axes) return false;
+  const ratio = Math.max(...axes) / Math.min(...axes);
+  if (shape !== "blade" && ratio >= 55) return false;
+  if (shape === "berry" && Math.max(...axes) > 8) return false;
+  return !["round", "oval", "bulb"].includes(shape) || ratio < 6;
+}
+function consistent(a: number, b: number, factor: number) {
+  return Math.max(a, b) <= factor * Math.min(a, b);
+}
 function estimateUnknown(
   produce: Produce,
   shape: Shape,
@@ -82,24 +106,40 @@ function estimateUnknown(
       : undefined;
   const absolute = clues?.displacementMl;
   const example = profiles[examples[shape]][1];
-  const plausible =
-    axes &&
-    (shape === "blade" || Math.max(...axes) / Math.min(...axes) < 55) &&
-    (shape !== "berry" || Math.max(...axes) <= 8) &&
-    (!["round", "oval", "bulb"].includes(shape) ||
-      Math.max(...axes) / Math.min(...axes) < 6);
-  const geometric = plausible ? geometry(axes, shape) : undefined;
+  const center = validMarketRange(clues?.marketMm)
+    ? marketCenter(clues.marketMm)
+    : undefined;
+  const ranged = plausibleAxes(center, shape)
+    ? geometry(center, shape)
+    : undefined;
+  const geometric = plausibleAxes(axes, shape)
+    ? geometry(axes, shape)
+    : undefined;
   const signals = [geometric, absolute, relative].filter(finiteMl);
-  let ml = signals[0] ?? geometry(example, shape);
+  // A missing anchor or displacement must not make a single cm/mm mix-up decisive.
+  if (signals.length === 2 && finiteMl(ranged)) signals.push(ranged);
+  let ml = signals[0] ?? (finiteMl(ranged) ? ranged : geometry(example, shape));
   if (signals.length === 3) ml = signals.sort((a, b) => a - b)[1];
   else if (
-    !plausible &&
+    !finiteMl(geometric) &&
     signals.length === 2 &&
-    Math.max(...signals) / Math.min(...signals) <= 2
+    consistent(signals[0], signals[1], 2)
   )
     ml = Math.sqrt(signals[0] * signals[1]);
-  // Keep the ruler in sync when a bad length unit is overruled.
-  const base = plausible ? axes : example;
+  // Direct mL and anchor ratios can be correlated, rounded guesses. Use the
+  // median as a unit-error guard, then prefer agreeing physical dimensions.
+  const useRange = finiteMl(ranged) && consistent(ranged, ml, 3);
+  const useAxes = finiteMl(geometric) && consistent(geometric, ml, 3);
+  if (useRange && useAxes && consistent(ranged, geometric, 2))
+    ml = Math.sqrt(ranged * geometric);
+  else if (useRange && !useAxes) ml = Math.sqrt(ranged * ml);
+  else if (useAxes && !useRange) ml = Math.sqrt(geometric * ml);
+  const base =
+    useRange && !useAxes && center
+      ? center
+      : plausibleAxes(axes, shape)
+        ? axes
+        : example;
   const ratio = ml / geometry(base, shape);
   const normalized = base.map((d) =>
     Math.min(100, Math.max(0.1, d * Math.cbrt(ratio))),
@@ -122,16 +162,22 @@ export function withVolume(
       : Object.hasOwn(defaults, produce.kind)
         ? defaults[produce.kind]
         : "round");
-  const input = validDimensions(suggested)
-    ? suggested
-    : validDimensions(produce.dimensionsCm)
-      ? produce.dimensionsCm
-      : undefined;
+  // Never feed a previously rescaled drawing back into the estimator.
+  const raw =
+    suggested !== undefined
+      ? suggested
+      : produce.sizeClues?.observedCm !== undefined
+        ? produce.sizeClues.observedCm
+        : produce.dimensionsCm;
+  const input = validDimensions(raw) ? raw : undefined;
   const { ml, axes } = profile
     ? { ml: unitVolume(id)!, axes: profile[1] }
     : estimateUnknown(produce, shape, input);
   return {
     ...produce,
+    sizeClues: profile
+      ? undefined
+      : { ...produce.sizeClues, observedCm: input ?? null },
     shape,
     color: /^#[0-9a-f]{6}$/i.test(produce.color) ? produce.color : "#83a148",
     custom: undefined,

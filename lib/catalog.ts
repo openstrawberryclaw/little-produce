@@ -13,6 +13,12 @@ const kinds: Partial<Record<Shape, ArtKind>> = {
   crown: "leaf",
 };
 const seeds = new Map((records as Produce[]).map((p) => [p.id, p]));
+// Locally drawn profiles can ship with a source before a new atlas is created.
+export const illustratedShapes = new Map<string, Produce["texture"]>([
+  ["feijoa", "bumpy"],
+  ["loquat", "spotted"],
+  ["tamarillo", "smooth"],
+]);
 export const catalog = Object.entries(profiles).map(
   ([id, [shape, , color, plural, aliases = []]]) => {
     const seed = seeds.get(id);
@@ -29,6 +35,7 @@ export const catalog = Object.entries(profiles).map(
       emoji: seed?.emoji ?? "🌱",
       kind: seed?.kind ?? kinds[shape] ?? "round",
       color: "#" + color,
+      texture: illustratedShapes.get(id),
       shape,
     });
   },

@@ -7,6 +7,9 @@ const interiors: Record<string, string> = {
   cantaloupe: "#ffa664",
   honeydew: "#dfefac",
   kiwi: "#a6cd4d",
+  feijoa: "#e7edbf",
+  loquat: "#ffc355",
+  tamarillo: "#ff9a47",
   papaya: "#ff9047",
   mango: "#fdb031",
   "dragon-fruit": "#fff7ef",
@@ -80,7 +83,7 @@ export function CutFace({
     "pomelo",
   ].includes(id);
   const melon = id.includes("watermelon");
-  const tomato = id.endsWith("tomato");
+  const tomato = id.endsWith("tomato") || id === "tamarillo";
   const squash = id.includes("squash") || id === "pumpkin";
   const seeded =
     melon ||
