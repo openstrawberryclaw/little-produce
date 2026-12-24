@@ -8,8 +8,8 @@ Source code, original SVG artwork, and generated cartoon assets in `public/produ
 
 ## Volume model
 
-See [data/SOURCES.md](data/SOURCES.md) for the fetal-volume model, primary study links, editorial interpolations, typical produce dimensions and rendering assumptions. Pineapple uses published measurements. The other produce dimensions are estimates. The whole-produce comparison no longer uses USDA edible weights. Legacy seed weight fields are retained only as historical provenance from public-domain USDA records.
+See [data/SOURCES.md](data/SOURCES.md) for the weekly model and produce evidence. [The reference table](data/references.ts) links each study value to its source. Remaining dimensions and shape factors are illustrative estimates. Historical USDA public-domain records do not set the comparison.
 
 ## Runtime images
 
-Four individual cartoon views for custom produce use [Cloudflare Workers AI / FLUX.2 klein 9B](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-9b/). Provider and model terms apply. These runtime images are stored in the deployment's KV cache, not bundled in this repository or automatically relicensed as MIT. Stored metadata records the provider/model, item and generation time. Generated images can be imperfect; individual quantities and labels are controlled by application code.
+The app renders newly recognized items locally. Cached cartoons from earlier versions may still be read from Workers KV. These historical images used [Cloudflare Workers AI / FLUX.2 klein 9B](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-9b/). The original provider terms apply. They are excluded from the repository and its MIT artwork license.

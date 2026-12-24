@@ -2,7 +2,7 @@ import { useId } from "react";
 import atlases from "@/data/cartoon-atlases.json";
 import type { ReceptacleKind } from "./Receptacle";
 
-export const containerPileOffset = { bowl: -10, basket: 5, tray: 35 };
+export const containerPileOffset = { bowl: -10, basket: 5, tray: 12 };
 function ContainerImage({ kind }: { kind: ReceptacleKind }) {
   const { width, height } = atlases.containers;
   const column = { bowl: 0, basket: 1, tray: 2 }[kind];
@@ -36,7 +36,7 @@ export function PhotoContainer({
       ? "M20 146C20 190 103 223 200 223S378 190 378 146"
       : kind === "basket"
         ? "M12 165C12 224 103 259 200 259S388 224 388 165"
-        : "M15 188C15 259 103 307 200 307S385 259 385 188";
+        : "M15 178C15 235 97 283 200 283S385 235 385 178";
   if (front)
     return (
       <g aria-hidden="true">

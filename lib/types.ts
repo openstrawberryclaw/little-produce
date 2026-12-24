@@ -1,3 +1,4 @@
+import type { Shape } from "@/data/produce-profiles";
 export type ArtKind =
   | "berry"
   | "apple"
@@ -15,6 +16,9 @@ export type Produce = {
   grams: number | null;
   volumeMl?: number;
   dimensionsCm?: [number, number, number];
+  shape?: Shape;
+  sizeClues?: { displacementMl?: number; anchor?: string; ratio?: number };
+  texture?: "smooth" | "spotted" | "bumpy" | "striped" | "ridged";
   portion: string;
   sourceUrl: string | null;
   sourceLabel: string;

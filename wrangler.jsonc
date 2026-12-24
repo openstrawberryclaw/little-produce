@@ -20,6 +20,6 @@
   "kv_namespaces": [
     { "binding": "ART", "id": "4a9691e6e04a4d69abf2cc6472407e47" },
   ],
-  "vars": { "DAILY_IMAGES": "12", "DAILY_RESOLUTIONS": "50" },
+  "vars": { "DAILY_RESOLUTIONS": "200" },
   "observability": { "enabled": false },
 }

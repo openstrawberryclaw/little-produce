@@ -39,7 +39,7 @@ describe("saved volume preferences", () => {
     expect(saved?.dueDate).toBe("2027-04-13");
     expect(saved?.produce.id).toBe("apple");
     expect(saved?.produce.custom).toBeUndefined();
-    expect(saved?.produce.volumeMl).toBeCloseTo(206.17, 2);
+    expect(saved?.produce.volumeMl).toBe(187);
   });
   it("automatically restores a legacy fruit with missing weight", () => {
     vi.stubGlobal("localStorage", {

@@ -1,11 +1,5 @@
 "use client";
-import {
-  useEffect,
-  useEffectEvent,
-  useCallback,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import { catalog, findProduce } from "@/lib/catalog";
 import {
   countForVolume,
@@ -15,20 +9,11 @@ import {
   volumeAtWeek,
 } from "@/lib/pregnancy";
 import { loadPreferences, savePreferences } from "@/lib/storage";
-import { hasPhotos, photoUrl, PHOTO_VERSION, PHOTO_VIEWS } from "@/lib/photos";
 import { withVolume } from "@/lib/volume";
 import type { Produce, ResolveResult } from "@/lib/types";
 import { ProduceScene } from "@/components/ProduceScene";
 
 const starters = ["strawberry", "avocado", "carrot", "blueberry"];
-type ArtResponse = {
-  status?: string;
-  artStatus?: string;
-  imageUrl?: string;
-  artVersion?: number;
-  artVariants?: number;
-  message?: string;
-};
 export default function Home() {
   const [produce, setProduce] = useState<Produce>(catalog[0]);
   const [dueDate, setDueDate] = useState("");
@@ -39,28 +24,17 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [storageWarning, setStorageWarning] = useState(false);
   const [dateError, setDateError] = useState("");
   const [choices, setChoices] = useState<string[]>([]);
-  const [artMessage, setArtMessage] = useState("");
-  const [artLoading, setArtLoading] = useState(false);
-  const [storageWarning, setStorageWarning] = useState(false);
-  const [photoRevision, setPhotoRevision] = useState(0);
-  const photoError = useCallback(
-    () => setArtMessage("Image couldn’t load."),
-    [],
-  );
-  const autoArtIds = useRef(new Set<string>());
   const requestVersion = useRef(0);
-  const artVersion = useRef(0);
   const searchController = useRef<AbortController | null>(null);
-  const currentProduce = useRef(produce);
   const currentDueDate = useRef(dueDate);
 
   function persist(p: Produce, date: string) {
     setStorageWarning(!savePreferences({ dueDate: date, produce: p }));
   }
   function applyProduce(p: Produce) {
-    currentProduce.current = p;
     setProduce(p);
     persist(p, currentDueDate.current);
   }
@@ -71,7 +45,6 @@ export default function Home() {
       const stored = loadPreferences();
       if (stored) {
         setProduce(stored.produce);
-        currentProduce.current = stored.produce;
         if (stored.dueDate && !validateDueDate(stored.dueDate)) {
           setDueDate(stored.dueDate);
           setDateDraft(stored.dueDate);
@@ -98,81 +71,9 @@ export default function Home() {
     ? countForVolume(volumeMl, withVolume(produce).volumeMl)
     : null;
 
-  async function makeArt(p: Produce) {
-    if (hasPhotos(p)) return;
-    const version = ++artVersion.current;
-    setArtLoading(true);
-    setArtMessage("Generating image…");
-    try {
-      let response = await fetch(`/api/art/${p.id}`, {
-        method: "POST",
-        signal: AbortSignal.timeout(90000),
-      });
-      let data = (await response.json()) as ArtResponse;
-      if (data.status === "pending") {
-        for (
-          let attempt = 0;
-          attempt < 30 && version === artVersion.current;
-          attempt++
-        ) {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-          response = await fetch(`/api/produce/${p.id}`, {
-            signal: AbortSignal.timeout(10000),
-          });
-          data = (await response.json()) as ArtResponse;
-          if (data.artStatus === "ready") {
-            data.status = "ready";
-            break;
-          }
-          if (data.artStatus === "failed") {
-            data.status = "failed";
-            break;
-          }
-        }
-      }
-      if (version !== artVersion.current || currentProduce.current.id !== p.id)
-        return;
-      if (
-        data.status === "ready" &&
-        typeof data.imageUrl === "string" &&
-        data.imageUrl === photoUrl(p.id) &&
-        data.artVersion === PHOTO_VERSION &&
-        data.artVariants === PHOTO_VIEWS
-      ) {
-        applyProduce({
-          ...currentProduce.current,
-          imageUrl: data.imageUrl,
-          artStatus: "ready",
-          artVersion: data.artVersion,
-          artVariants: data.artVariants,
-        });
-        setArtMessage("");
-      } else
-        setArtMessage(data.message || "Image unavailable. Retry the image.");
-    } catch {
-      if (version === artVersion.current)
-        setArtMessage("Image generation timed out. Retry the image.");
-    } finally {
-      if (version === artVersion.current) setArtLoading(false);
-    }
-  }
-
-  const ensurePhotos = useEffectEvent((p: Produce) => {
-    void makeArt(p);
-  });
-  useEffect(() => {
-    if (!today || hasPhotos(produce) || autoArtIds.current.has(produce.id))
-      return;
-    autoArtIds.current.add(produce.id);
-    ensurePhotos(produce);
-  }, [produce, today]);
-
   async function choose(value: string) {
     searchController.current?.abort();
     const version = ++requestVersion.current;
-    artVersion.current++;
-    setArtLoading(false);
-    setArtMessage("");
     setMessage("");
     setChoices([]);
     const local = findProduce(value);
@@ -197,7 +98,7 @@ export default function Home() {
         body: JSON.stringify({ query: value }),
         signal: AbortSignal.any([
           controller.signal,
-          AbortSignal.timeout(60000),
+          AbortSignal.timeout(15000),
         ]),
       });
       if (
@@ -213,7 +114,6 @@ export default function Home() {
         setMessage(data.message);
         setChoices(data.options);
       } else if (data.status === "ready") {
-        autoArtIds.current.delete(data.produce.id);
         applyProduce(withVolume(data.produce));
         setQuery("");
         setProduceEditing(false);
@@ -390,29 +290,10 @@ export default function Home() {
           aria-label="Produce illustration"
         >
           <ProduceScene
-            key={`${produce.id}-${photoRevision}`}
+            key={produce.id}
             produce={produce}
             volumeMl={volumeMl}
-            onPhotoError={photoError}
           />
-          {artMessage && (
-            <div className="art-status" aria-live="polite">
-              {artMessage}
-              {!artLoading && (
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    if (hasPhotos(produce)) {
-                      setPhotoRevision((n) => n + 1);
-                      setArtMessage("");
-                    } else void makeArt(produce);
-                  }}
-                >
-                  Retry image
-                </button>
-              )}
-            </div>
-          )}
           <div className="caption-card" aria-live="polite">
             <h2>
               {quantity ? (

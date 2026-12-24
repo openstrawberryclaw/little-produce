@@ -1,7 +1,38 @@
 import { withVolume } from "./volume";
 import records from "@/data/seed-produce.json";
-import type { Produce } from "./types";
-export const catalog = (records as Produce[]).map((p) => withVolume(p));
+import { profiles, type Shape } from "@/data/produce-profiles";
+import type { Produce, ArtKind } from "./types";
+const kinds: Partial<Record<Shape, ArtKind>> = {
+  pear: "pear",
+  berry: "berry",
+  curved: "banana",
+  tapered: "carrot",
+  root: "potato",
+  leafy: "leaf",
+  blade: "leaf",
+  crown: "leaf",
+};
+const seeds = new Map((records as Produce[]).map((p) => [p.id, p]));
+export const catalog = Object.entries(profiles).map(
+  ([id, [shape, , color, plural, aliases = []]]) => {
+    const seed = seeds.get(id);
+    const name = seed?.name ?? id.replaceAll("-", " ");
+    return withVolume({
+      id,
+      name,
+      plural: plural ?? seed?.plural ?? name + "s",
+      aliases: [...new Set([...(seed?.aliases ?? []), ...aliases])],
+      grams: null,
+      portion: "",
+      sourceLabel: "",
+      sourceUrl: null,
+      emoji: seed?.emoji ?? "🌱",
+      kind: seed?.kind ?? kinds[shape] ?? "round",
+      color: "#" + color,
+      shape,
+    });
+  },
+);
 export function normalizeQuery(value: string) {
   return value
     .normalize("NFKC")
@@ -9,12 +40,20 @@ export function normalizeQuery(value: string) {
     .toLocaleLowerCase("en-US")
     .replace(/\s+/g, " ");
 }
-export function findProduce(value: string): Produce | undefined {
-  const query = normalizeQuery(value);
-  return catalog.find((p) =>
-    [p.id, p.name, p.plural, ...p.aliases].some(
-      (n) => normalizeQuery(n) === query,
-    ),
+const key = (s: string) =>
+  normalizeQuery(s)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[- ]+/g, " ");
+const index = new Map<string, Produce>();
+for (const p of catalog)
+  for (const alias of [p.id, p.name, p.plural, ...p.aliases])
+    index.set(key(alias), p);
+export function findProduce(value: string) {
+  const q = key(value);
+  return (
+    index.get(q) ??
+    index.get(q.replace(/^(?:a |an |one |medium |whole |fresh |ripe )+/, ""))
   );
 }
 export function validQuery(value: unknown): value is string {

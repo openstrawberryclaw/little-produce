@@ -60,7 +60,7 @@ describe("API boundary", () => {
       new Request("https://produce.test/api/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: "pitaya" }),
+        body: JSON.stringify({ query: "previously cached pitaya" }),
       }),
       { DB: db } as unknown as Env,
       context,
@@ -75,9 +75,9 @@ describe("API boundary", () => {
       };
     };
     expect(data.status).toBe("ready");
-    expect(data.produce.volumeMl).toBeCloseTo(452.39);
+    expect(data.produce.volumeMl).toBeCloseTo(309.77);
     expect(data.produce.portion).not.toMatch(/weight|enter|custom/);
-    expect(data.produce.artStatus).toBe("missing");
+    expect(data.produce.artStatus).toBeUndefined();
     expect(data.produce.imageUrl).toBeUndefined();
   });
   it("serves health without disclosing secrets", async () => {
@@ -146,7 +146,7 @@ describe("illustration cache and quota", () => {
     }
     expect(get).not.toHaveBeenCalled();
   });
-  it("reserves four calls atomically and never exceeds the daily image limit", async () => {
+  it("enforces only the uncached name budget for resolutions", async () => {
     const sqlite = new DatabaseSync(":memory:");
     sqlite.exec(
       "CREATE TABLE quotas (key TEXT PRIMARY KEY, count INTEGER, expires INTEGER)",
@@ -159,12 +159,12 @@ describe("illustration cache and quota", () => {
       }),
     } as unknown as D1Database;
     try {
-      for (let i = 0; i < 3; i++)
-        expect(await reserveQuota(db, "art:today", 12, 100, 4)).toBe(true);
-      expect(await reserveQuota(db, "art:today", 12, 100, 4)).toBe(false);
+      for (let i = 0; i < 12; i++)
+        expect(await reserveQuota(db, "resolve:today", 12, 100)).toBe(true);
+      expect(await reserveQuota(db, "resolve:today", 12, 100)).toBe(false);
       expect(sqlite.prepare("SELECT count FROM quotas").get()?.count).toBe(12);
-      expect(await reserveQuota(db, "art:small", 3, 100, 4)).toBe(false);
-      expect(await reserveQuota(db, "art:off", 0, 100, 4)).toBe(false);
+      expect(await reserveQuota(db, "resolve:small", 3, 100, 4)).toBe(false);
+      expect(await reserveQuota(db, "resolve:off", 0, 100, 4)).toBe(false);
     } finally {
       sqlite.close();
     }

@@ -4,7 +4,7 @@ export type ReceptacleKind = "bowl" | "basket" | "tray";
 
 export function receptacleFor(produce: Produce): ReceptacleKind {
   const name = `${produce.id} ${produce.name}`.toLowerCase();
-  if (/berr|grape|cherr|pea\b|bean\b|olive|kumquat|currant/.test(name))
+  if (/berr|grape\b|cherr|pea\b|bean\b|olive|kumquat|currant/.test(name))
     return "bowl";
   if (
     ["carrot", "leaf", "potato"].includes(produce.kind) ||

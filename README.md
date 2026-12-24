@@ -14,7 +14,7 @@ Type a fruit or vegetable, set a due date, and see the completed pregnancy week 
 - A fixed, deterministic item count, including a partial final item when needed. No grid, tile pattern, or quantity multipliers.
 - Completed weeks 41 and 42 continue after the due date.
 - No week slider, comparison panel, medical disclaimer, or editable estimates in the interface.
-- Thirteen bundled produce choices with four cartoon illustrations each, matching illustrated bowls/baskets/trays, and automatically generated views for free-text choices.
+- 121 built-in choices with exact aliases and automatic portion illustrations. Newly recognized produce renders locally using its shape, dimensions, skin color and texture.
 
 The model and its approximations are documented in [data/SOURCES.md](data/SOURCES.md). Fruit sizes vary. The comparison uses the volume of the fruit itself, excluding air between pieces in the pile. Perspective and occlusion mean some pieces sit behind others; the renderer still places the exact displayed quantity.
 
@@ -27,7 +27,7 @@ npm ci
 npm run dev:offline
 ```
 
-Open `http://localhost:8788`. Offline mode supports the thirteen bundled items, due dates, the completed week, and automatic volume estimates. It gives an explicit message when a new name requires the live resolver, and does not call AI services.
+Open `http://localhost:8788`. Offline mode supports the 121 built-in items, due dates, completed weeks and automatic volume comparisons. Unfamiliar names need the live resolver.
 
 For fast frontend editing, `npm run dev` starts Next.js at `http://localhost:3100`. Only bundled choices work on this frontend-only server; `/api/*` routes run in the Worker preview.
 
@@ -38,7 +38,7 @@ npm run check
 npm run format
 ```
 
-Tests cover date boundaries, invalid dates, fractions, exact pile counts, volume estimates, legacy preferences, aliases, and API boundaries. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
+Release checks validate aliases, measurement sources, cut geometry, the image files, custom name resolution and all 4,235 catalog comparisons across weeks 8–42. `next build` exports the frontend to `out`. Wrangler bundles the Worker at deployment.
 
 ## Deploy your own copy
 
@@ -62,19 +62,19 @@ This is an independent project and deployment from Strawberry Baby Size.
    npm run deploy
    ```
 
-Workers AI is configured through the `AI` binding, using `@cf/meta/llama-3.1-8b-instruct-fast` for names and `@cf/black-forest-labs/flux-2-klein-9b` for pictures. No browser-visible API keys are used. Cloudflare AI availability, account limits, and billing apply.
+The `AI` binding uses `@cf/meta/llama-3.3-70b-instruct-fp8-fast` for text recognition and size estimates. The app never requests paid image generation. Cloudflare account limits and billing still apply to text lookups.
 
 ### Limits and caching
 
-`DAILY_IMAGES` defaults to 12 image calls (three sets of four views) and `DAILY_RESOLUTIONS` to 50 per UTC day across all visitors. Each new illustration set reserves all four calls atomically before generation. Failed attempts count. Set either to `0` to disable that operation. These are operation limits, not a guaranteed currency spending cap; configure provider budgets or billing alerts separately.
+The catalog and stored names work without a model call. `DAILY_RESOLUTIONS` permits up to 200 uncached text lookups per UTC day across all visitors. Each attempt reserves one call, including failures. Setting it to `0` disables new lookups. Image rendering has no daily quota. Review [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and configure account alerts for your deployment.
 
 There are 15 mutations allowed per IP per minute. Quota keys store a hash salted by the minute, not the raw IP, and expire. Cross-site mutations and oversized/invalid inputs are rejected. The global limits apply even when visitors change IPs.
 
-Normalized produce records and aliases live in D1. Generated image bytes live in Workers KV and are reused for every week. Art cache version 4 keeps four views per item; earlier photographic styles upgrade automatically when selected. Concurrent generation requests use a database lock; other visitors poll the record. Failed jobs can retry after one minute, stale locks after three minutes. KV propagation can briefly delay a new image at another location; the UI has a fallback. No background queue or automatic generation retry can incur unbounded usage.
+D1 stores canonical produce records and aliases, including singular and plural names. The renderer uses static art or draws the resolved shape in the browser. Old KV artwork remains readable for compatibility. The local illustration stays visible if a legacy image cannot load. The legacy art POST endpoint has no generation side effects.
 
 ## Privacy
 
-Due dates and current weeks stay on your device. The produce API receives the produce name; the host processes ordinary HTTP metadata such as IP addresses. New produce names are sent to Workers AI, which returns approximate whole-item dimensions. Canonical produce records and images are shared across visitors. Don't enter personal details in the produce field. Remove saved preferences using the browser’s site-data controls.
+Due dates and current weeks stay on your device. The catalog is searched locally first. For other choices the produce API receives only a name. The host processes ordinary HTTP metadata including IP addresses. Uncached names go to Workers AI. Canonical produce records and aliases are shared across visitors. Avoid personal details in the produce field. Browser site-data controls remove saved preferences.
 
 There are no accounts, analytics scripts, external fonts, or user databases. Worker observability is disabled by default. Hosting providers may maintain infrastructure logs.
 
@@ -83,8 +83,8 @@ There are no accounts, analytics scripts, external fonts, or user databases. Wor
 - `app/`, `components/`: Next.js/React static frontend and counted illustrated piles.
 - `lib/pregnancy.ts`: calendar arithmetic, the weekly volume model and quantity formatting.
 - `lib/volume.ts`, `lib/pile.ts`: automatic produce estimates and deterministic pile geometry.
-- `data/seed-produce.json`: initial produce identities and legacy weight provenance, not an allowlist; active dimensions are in `lib/volume.ts`.
-- `worker/index.ts`: resolution, dimension estimation, AI illustration, caching and quotas.
+- `data/produce-profiles.ts` and `data/references.ts` hold dimensions, shapes, synonyms and study values. `data/seed-produce.json` retains the historical USDA provenance for the original choices.
+- `worker/index.ts` handles text lookup, caching, rate limits and access to historical art.
 - `migrations/`: D1 schema.
 - `wrangler.offline.jsonc`: isolated local development without AI bindings.
 

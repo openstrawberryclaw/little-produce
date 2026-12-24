@@ -1,8 +1,10 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { countForVolume } from "@/lib/pregnancy";
 import { layoutPile } from "@/lib/pile";
 import { withVolume } from "@/lib/volume";
 import type { Produce } from "@/lib/types";
+import { DensePile } from "./DensePile";
+import { section, CutFace } from "./CutPiece";
 import { PhotoArt } from "./PhotoArt";
 import { Pineapple, pineappleTray } from "./Pineapple";
 import { PhotoContainer, containerPileOffset } from "./PhotoContainer";
@@ -18,12 +20,13 @@ export function ProduceScene({
   onPhotoError?: () => void;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [failed, setFailed] = useState(false);
   const { quantity, pile, pineapple } = useMemo(() => {
     const estimate = withVolume(produce);
     const itemVolume = estimate.volumeMl;
     const quantity = volumeMl ? countForVolume(volumeMl, itemVolume) : null;
     const count = quantity ? quantity.count || quantity.raw : 0;
-    const pineapple = produce.id === "pineapple";
+    const pineapple = produce.id === "pineapple" && !failed;
     return {
       quantity,
       pineapple,
@@ -31,11 +34,11 @@ export function ProduceScene({
         ? pineappleTray(count, estimate.dimensionsCm[1], itemVolume)
         : layoutPile(count, itemVolume, Math.max(...estimate.dimensionsCm)),
     };
-  }, [produce, volumeMl]);
-  const kind =
-    pile.items.length > 0 && pile.items.length <= 3
-      ? "tray"
-      : receptacleFor(produce);
+  }, [produce, volumeMl, failed]);
+  const dense = pile.items.length >= 350;
+  const tray = pile.items.length > 0 && pile.items.length <= 6;
+  const cut = section(produce, pile.fraction);
+  const kind = tray ? "tray" : receptacleFor(produce);
   const label = quantity
     ? `${quantity.label.toLowerCase()} ${quantity.count === 1 ? produce.name : produce.plural}`
     : `Empty ${kind}. Size comparisons begin at week 8`;
@@ -50,20 +53,16 @@ export function ProduceScene({
       }
     >
       <defs>
-        {!pineapple &&
+        {!dense &&
+          !pineapple &&
           quantity &&
           [0, 1, 2, 3].map((view) => (
             <g key={view} id={`fruit-${id}-${view}`}>
-              <PhotoArt produce={produce} view={view} onError={onPhotoError} />
+              <PhotoArt produce={produce} view={view} />
             </g>
           ))}
         <clipPath id={`fraction-${id}`}>
-          <rect
-            x="0"
-            y={160 - pile.fraction * 140}
-            width="190"
-            height={pile.fraction * 140 + 20}
-          />
+          <rect x="0" y={cut.y} width="190" height={190 - cut.y} />
         </clipPath>
         <filter
           id={`shadow-${id}`}
@@ -84,39 +83,64 @@ export function ProduceScene({
       <g transform={containerTransform}>
         <PhotoContainer kind={kind} />
       </g>
-      {pile.items.map((item, index) =>
-        pineapple ? (
-          <Pineapple
-            key={index}
-            item={item}
-            shadow={`url(#shadow-${id})`}
-            onError={onPhotoError}
-          />
-        ) : (
-          <g
-            key={index}
-            transform={`translate(${item.x} ${item.y + containerPileOffset[kind] * pile.containerScale}) rotate(${item.angle}) scale(${item.size / 190}) translate(-95 -100)`}
-            data-item-fraction={item.fraction}
-            data-photo-view={item.view}
-          >
-            {item.fraction < 1 ? (
-              <use
-                href={`#fruit-${id}-${item.view}`}
-                clipPath={`url(#fraction-${id})`}
-                filter={
-                  pile.items.length < 400 ? `url(#shadow-${id})` : undefined
-                }
+      {dense ? (
+        <DensePile
+          items={pile.items}
+          produce={produce}
+          offset={containerPileOffset[kind] * pile.containerScale}
+        />
+      ) : (
+        pile.items.map((item, index) => {
+          if (pineapple)
+            return (
+              <Pineapple
+                key={index}
+                item={item}
+                shadow={`url(#shadow-${id})`}
+                onError={() => {
+                  setFailed(true);
+                  onPhotoError?.();
+                }}
               />
-            ) : (
-              <use
-                href={`#fruit-${id}-${item.view}`}
-                filter={
-                  pile.items.length < 400 ? `url(#shadow-${id})` : undefined
-                }
-              />
-            )}
-          </g>
-        ),
+            );
+          const partial = item.fraction < 1;
+          const scale =
+            (item.size / 190) * Math.cbrt(Math.min(1, item.fraction * 10));
+          const bottom = partial ? cut.base : 156.75;
+          const y = tray
+            ? item.y
+            : partial
+              ? { bowl: 210, basket: 237, tray: 255 }[kind]
+              : item.y + containerPileOffset[kind] * pile.containerScale;
+          const base = tray || partial;
+          const flip = !partial && (index % 4 === 1 || index % 4 === 2);
+          return (
+            <g
+              key={index}
+              data-item-fraction={item.fraction}
+              data-photo-view={item.view}
+              transform={`translate(${item.x} ${y}) rotate(${item.angle}) scale(${flip ? -scale : scale} ${scale}) translate(${partial ? -cut.x : -95} ${base ? -bottom : -95})`}
+            >
+              {base && (
+                <ellipse
+                  cx={partial ? cut.x : 95}
+                  cy={bottom - 3}
+                  rx={partial ? cut.rx * 0.7 : 41}
+                  ry="6"
+                  fill="#664022"
+                  opacity=".16"
+                />
+              )}
+              <g filter={`url(#shadow-${id})`}>
+                <use
+                  href={`#fruit-${id}-${item.view}`}
+                  clipPath={partial ? `url(#fraction-${id})` : undefined}
+                />
+                {partial && <CutFace produce={produce} {...cut} />}
+              </g>
+            </g>
+          );
+        })
       )}
       <g transform={containerTransform}>
         <PhotoContainer kind={kind} front />

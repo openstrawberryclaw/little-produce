@@ -153,10 +153,7 @@ describe("automatic volume estimates", () => {
     expect(withVolume({ ...apple, grams: 1, custom: true }).volumeMl).toBe(
       withVolume(apple).volumeMl,
     );
-    expect(withVolume(apple).volumeMl).toBeCloseTo(
-      (Math.PI / 6) * 7.5 * 7.5 * 7,
-      2,
-    );
+    expect(withVolume(apple).volumeMl).toBe(187);
   });
   it("accepts model dimensions and supplies a bounded fallback automatically", () => {
     const unfamiliar = {

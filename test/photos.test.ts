@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clearEdgeBackground } from "../lib/photo-cutout";
-import { bundledPhoto, photoBackdrop } from "../lib/photos";
+import { bundledPhoto } from "../lib/photos";
 import { catalog } from "../lib/catalog";
 describe("illustrated assets", () => {
   it("removes chroma backdrops while keeping pale produce opaque", () => {
@@ -14,11 +14,9 @@ describe("illustrated assets", () => {
     expect(pixels[2 * 4 + 3]).toBe(0);
     expect(pixels[3]).toBe(0);
     expect(pixels[(2 * 5 + 2) * 4 + 3]).toBe(255);
-    expect(photoBackdrop("#1111ee")).toContain("magenta");
-    expect(photoBackdrop("#ee1144")).toContain("blue");
   });
 
-  it("provides a four-view atlas for every bundled choice", () => {
+  it("provides an atlas for every bundled choice", () => {
     for (const item of catalog)
       expect(bundledPhoto(item.id)?.width).toBeGreaterThan(0);
   });

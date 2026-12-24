@@ -1,76 +1,42 @@
+import {
+  profiles,
+  shapes,
+  type Shape,
+  type Axes,
+} from "@/data/produce-profiles";
+import { references } from "@/data/references";
 import type { ArtKind, Produce } from "./types";
 
-// A measured whole fruit takes precedence over the geometric estimate, even
-// when a cached result still contains a model's older dimensions.
-const measured = new Map([
-  [
-    "pineapple",
-    {
-      volumeMl: 1420,
-      dimensionsCm: [21.78, 13.29, 13.27] as [number, number, number],
-      portion: "One whole MD2 pineapple",
-      sourceLabel: "Shamsudin et al. (2023), Table 1, water displacement",
-      sourceUrl: "https://dergipark.org.tr/en/download/article-file/3441857",
-    },
-  ],
-]);
-
-// Editorial estimates of the outer dimensions of one typical whole item, in cm.
-// These are intentionally separate from edible-portion weights.
-const dimensions: Record<string, [number, number, number]> = {
-  strawberry: [4, 3.5, 3],
-  blueberry: [1.4, 1.4, 1.4],
-  apple: [7.5, 7.5, 7],
-  banana: [20, 4, 3.5],
-  orange: [7, 7, 7],
-  carrot: [16, 3, 3],
-  potato: [9, 7, 6],
-  mango: [12, 8, 7],
-  broccoli: [18, 12, 10],
-  grape: [2.5, 2, 2],
-  avocado: [11, 7, 7],
-  artichoke: [12, 10, 10],
-  watermelon: [32, 25, 25],
-  cantaloupe: [15, 15, 15],
-  "honeydew melon": [19, 17, 17],
-  "dragon fruit": [12, 9, 8],
-  pitaya: [12, 9, 8],
-  raspberry: [2, 1.8, 1.8],
-  blackberry: [2.5, 1.8, 1.8],
-  cherry: [2.3, 2.3, 2.3],
-  lemon: [8, 5.5, 5.5],
-  lime: [5.5, 5, 5],
-  pear: [10, 7, 7],
-  peach: [7, 7, 7],
-  plum: [5, 4.5, 4.5],
-  apricot: [4.5, 4, 4],
-  kiwi: [7, 5, 5],
-  "kiwi fruit": [7, 5, 5],
-  tomato: [6, 6, 5.5],
-  "cherry tomato": [2.5, 2.5, 2.5],
-  "baby carrot": [5, 1.2, 1.2],
-  cucumber: [20, 4, 4],
-  zucchini: [20, 5, 5],
-  "bell pepper": [9, 8, 8],
-  "jalapeño pepper": [7, 2.5, 2.5],
-  onion: [7, 7, 6],
-  radish: [3, 3, 3],
-  pea: [0.8, 0.8, 0.8],
-  "green pea": [0.8, 0.8, 0.8],
+const defaults: Record<ArtKind, Shape> = {
+  apple: "round",
+  berry: "berry",
+  pear: "pear",
+  carrot: "tapered",
+  round: "round",
+  banana: "curved",
+  leaf: "leafy",
+  potato: "root",
 };
-const defaults: Record<ArtKind, [number, number, number]> = {
-  berry: [2.5, 2, 2],
-  apple: [7, 7, 7],
-  pear: [10, 7, 6],
-  carrot: [15, 3, 3],
-  round: [7, 7, 7],
-  banana: [18, 4, 3.5],
-  leaf: [15, 12, 10],
-  potato: [9, 7, 6],
+// Typical examples also supply a fallback when the resolver omits dimensions.
+const examples: Record<Shape, string> = {
+  round: "apple",
+  oval: "kiwi",
+  berry: "grape",
+  pear: "pear",
+  curved: "banana",
+  tapered: "carrot",
+  cylinder: "zucchini",
+  pepper: "bell-pepper",
+  ribbed: "star-fruit",
+  root: "potato",
+  bulb: "onion",
+  crown: "broccoli",
+  leafy: "bok-choy",
+  blade: "spinach",
+  pod: "green-bean",
+  mushroom: "mushroom",
 };
-export function validDimensions(
-  value: unknown,
-): value is [number, number, number] {
+export function validDimensions(value: unknown): value is Axes {
   return (
     Array.isArray(value) &&
     value.length === 3 &&
@@ -80,34 +46,104 @@ export function validDimensions(
     )
   );
 }
+export function validShape(value: unknown): value is Shape {
+  return typeof value === "string" && Object.hasOwn(shapes, value);
+}
+function geometry(axes: Axes, shape: Shape) {
+  return axes[0] * axes[1] * axes[2] * shapes[shape];
+}
+function profileFor(id: string) {
+  return Object.hasOwn(profiles, id) ? profiles[id] : undefined;
+}
+function unitVolume(id: string) {
+  const p = profileFor(id);
+  return references.get(id)?.ml ?? (p && geometry(p[1], p[0]));
+}
+function finiteMl(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0.1 && n <= 100000;
+}
+// Treat the three estimates as fallible cues. Their median rejects a single
+// order-of-magnitude error, e.g. mm entered as cm by a model. Two estimates
+// are blended only when reasonably consistent. Never accept a client volume.
+function estimateUnknown(
+  produce: Produce,
+  shape: Shape,
+  axes: Axes | undefined,
+) {
+  const clues = produce.sizeClues;
+  const anchor =
+    typeof clues?.anchor === "string" ? unitVolume(clues.anchor) : undefined;
+  const relative =
+    anchor &&
+    typeof clues?.ratio === "number" &&
+    clues.ratio >= 0.1 &&
+    clues.ratio <= 10
+      ? anchor * clues.ratio
+      : undefined;
+  const absolute = clues?.displacementMl;
+  const example = profiles[examples[shape]][1];
+  const plausible =
+    axes &&
+    (shape === "blade" || Math.max(...axes) / Math.min(...axes) < 55) &&
+    (shape !== "berry" || Math.max(...axes) <= 8) &&
+    (!["round", "oval", "bulb"].includes(shape) ||
+      Math.max(...axes) / Math.min(...axes) < 6);
+  const geometric = plausible ? geometry(axes, shape) : undefined;
+  const signals = [geometric, absolute, relative].filter(finiteMl);
+  let ml = signals[0] ?? geometry(example, shape);
+  if (signals.length === 3) ml = signals.sort((a, b) => a - b)[1];
+  else if (
+    !plausible &&
+    signals.length === 2 &&
+    Math.max(...signals) / Math.min(...signals) <= 2
+  )
+    ml = Math.sqrt(signals[0] * signals[1]);
+  // Keep the ruler in sync when a bad length unit is overruled.
+  const base = plausible ? axes : example;
+  const ratio = ml / geometry(base, shape);
+  const normalized = base.map((d) =>
+    Math.min(100, Math.max(0.1, d * Math.cbrt(ratio))),
+  ) as Axes;
+  return { ml, axes: normalized };
+}
 export function withVolume(
   produce: Produce,
   suggested?: unknown,
-): Produce & { volumeMl: number; dimensionsCm: [number, number, number] } {
-  const key = produce.name.toLowerCase();
-  const reference = measured.get(produce.id) ?? measured.get(key);
-  if (reference)
-    return { ...produce, custom: undefined, grams: null, ...reference };
-  const axes =
-    dimensions[produce.id.replaceAll("-", " ")] ??
-    dimensions[key] ??
-    (validDimensions(suggested)
-      ? suggested
-      : validDimensions(produce.dimensionsCm)
-        ? produce.dimensionsCm
-        : (defaults[produce.kind] ?? defaults.round));
-  const volumeMl = Math.max(
-    0.1,
-    Math.min(100000, (Math.PI / 6) * axes[0] * axes[1] * axes[2]),
-  );
+): Produce & { volumeMl: number; dimensionsCm: Axes; shape: Shape } {
+  const id = profileFor(produce.id)
+    ? produce.id
+    : produce.name.toLowerCase().trim().replaceAll(" ", "-");
+  const profile = profileFor(id);
+  const reference = references.get(id);
+  const shape =
+    profile?.[0] ??
+    (validShape(produce.shape)
+      ? produce.shape
+      : Object.hasOwn(defaults, produce.kind)
+        ? defaults[produce.kind]
+        : "round");
+  const input = validDimensions(suggested)
+    ? suggested
+    : validDimensions(produce.dimensionsCm)
+      ? produce.dimensionsCm
+      : undefined;
+  const { ml, axes } = profile
+    ? { ml: unitVolume(id)!, axes: profile[1] }
+    : estimateUnknown(produce, shape, input);
   return {
     ...produce,
+    shape,
+    color: /^#[0-9a-f]{6}$/i.test(produce.color) ? produce.color : "#83a148",
     custom: undefined,
     grams: null,
     portion: "One typical whole item",
-    sourceLabel: "Estimated whole-item dimensions",
-    sourceUrl: null,
+    sourceLabel:
+      reference?.label ??
+      (profile
+        ? "Shape and typical dimensions"
+        : "Cross-checked size estimate"),
+    sourceUrl: reference?.url ?? null,
     dimensionsCm: axes,
-    volumeMl: Number(volumeMl.toFixed(2)),
+    volumeMl: Number(Math.max(0.1, Math.min(100000, ml)).toFixed(2)),
   };
 }

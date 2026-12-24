@@ -53,7 +53,7 @@ describe("weekly comparisons", () => {
 describe("catalog and queries", () => {
   it("resolves only exact aliases, not unintended varieties", () => {
     expect(findProduce("  Strawberries ")?.id).toBe("strawberry");
-    expect(findProduce("baby carrot")).toBeUndefined();
+    expect(findProduce("baby carrot")?.id).toBe("baby-carrot");
     expect(findProduce("  Pineapples ")?.id).toBe("pineapple");
     expect(findProduce("custard apple")).toBeUndefined();
   });

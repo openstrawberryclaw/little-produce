@@ -17,5 +17,5 @@
     },
   ],
   "kv_namespaces": [{ "binding": "ART", "id": "local-little-produce-art" }],
-  "vars": { "OFFLINE": "true", "DAILY_IMAGES": "0", "DAILY_RESOLUTIONS": "0" },
+  "vars": { "OFFLINE": "true", "DAILY_RESOLUTIONS": "0" },
 }
